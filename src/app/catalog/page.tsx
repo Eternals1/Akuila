@@ -1,268 +1,426 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Eye, Search, X } from 'lucide-react';
 import styles from './catalog.module.css';
 import { useAuth } from '@/contexts/AuthContext';
 import { templates } from '@/data/templates';
-import type { Template } from '@/data/templates';
+import type { PriceTier, Template, TemplateCategory } from '@/data/templates';
 import TemplateQuickPreview from '@/components/TemplateQuickPreview';
 
-export default function CatalogPage() {
+const formatPrice = (price: number) =>
+  new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+  }).format(price);
+
+const TIER_LABELS: Record<PriceTier, { id: string; en: string }> = {
+  basic: { id: 'Kelas Basic', en: 'Basic Class' },
+  premium: { id: 'Kelas Premium', en: 'Premium Class' },
+  exclusive: { id: 'Kelas Exclusive', en: 'Exclusive Class' },
+};
+
+const CATEGORY_LABELS: Record<TemplateCategory, { id: string; en: string }> = {
+  gift: { id: 'Hadiah', en: 'Gift' },
+  greeting: { id: 'Kartu Ucapan', en: 'Greeting Card' },
+  wedding: { id: 'Pernikahan', en: 'Wedding' },
+};
+
+function getTemplateCapacitySummary(template: Template, language: string): string {
+  const photoCount = template.fields.filter((f) => f.type === 'photo').length;
+  const textCount = template.fields.filter((f) => f.type === 'text' || f.type === 'textarea').length;
+  const photoFloor = Math.max(1, photoCount);
+  const textFloor = Math.max(1, textCount);
+  return language === 'id'
+    ? `Lebih dari ${photoFloor} slot foto (${photoFloor}+), ${textFloor}+ konten teks editable`
+    : `More than ${photoFloor} photo slots (${photoFloor}+), ${textFloor}+ editable text blocks`;
+}
+
+function CatalogInner() {
   const router = useRouter();
-  const { user, loading, language } = useAuth();
-  const [activeCategory, setActiveCategory] = useState('all');
-  const [activeTier, setActiveTier] = useState('all');
+  const searchParams = useSearchParams();
+  const { user, language } = useAuth();
+
+  const initialTierParam = searchParams.get('tier');
+  const validInitialTier: 'all' | PriceTier =
+    initialTierParam === 'basic' ||
+    initialTierParam === 'premium' ||
+    initialTierParam === 'exclusive'
+      ? initialTierParam
+      : 'all';
+
+  const [selectedTier, setSelectedTier] = useState<'all' | PriceTier>(validInitialTier);
+  const [selectedCategory, setSelectedCategory] = useState<'all' | TemplateCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [quickPreview, setQuickPreview] = useState<Template | null>(null);
+  const [sortOrder, setSortOrder] = useState<'default' | 'price_asc' | 'price_desc'>('default');
+  const [cardSchemes, setCardSchemes] = useState<Record<string, number>>({});
+  const [quickPreview, setQuickPreview] = useState<{
+    template: Template;
+    schemeIndex: number;
+  } | null>(null);
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.push('/auth/login');
+    const param = searchParams.get('tier');
+    if (param === 'basic' || param === 'premium' || param === 'exclusive') {
+      setSelectedTier(param);
+    } else if (!param) {
+      setSelectedTier('all');
     }
-  }, [user, loading, router]);
+  }, [searchParams]);
 
-  if (loading) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-dark)' }}>
-        <div style={{ width: 48, height: 48, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto 1rem' }} />
-      </div>
-    );
-  }
+  const tr = (id: string, en: string) => (language === 'id' ? id : en);
 
-  if (!user) return null;
+  const filteredTemplates = templates
+    .filter((tmpl) => {
+      if (selectedTier !== 'all' && tmpl.tier !== selectedTier) return false;
+      if (selectedCategory !== 'all' && tmpl.category !== selectedCategory) return false;
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        tmpl.name.id.toLowerCase().includes(q) ||
+        tmpl.name.en.toLowerCase().includes(q) ||
+        tmpl.description.id.toLowerCase().includes(q) ||
+        tmpl.description.en.toLowerCase().includes(q) ||
+        tmpl.features.some(
+          (f) => f.id.toLowerCase().includes(q) || f.en.toLowerCase().includes(q)
+        )
+      );
+    })
+    .sort((a, b) => {
+      if (sortOrder === 'price_asc') return a.price - b.price;
+      if (sortOrder === 'price_desc') return b.price - a.price;
+      return 0;
+    });
 
-  const tr = (id: string, en: string) => language === 'id' ? id : en;
-
-  const filteredTemplates = templates.filter(tmpl => {
-    const matchCategory = activeCategory === 'all' || tmpl.category === activeCategory;
-    const matchTier = activeTier === 'all' || tmpl.tier === activeTier;
-    const searchLower = searchQuery.toLowerCase();
-    const matchSearch = !searchLower ||
-      tmpl.name.id.toLowerCase().includes(searchLower) ||
-      tmpl.name.en.toLowerCase().includes(searchLower) ||
-      tmpl.description.id.toLowerCase().includes(searchLower) ||
-      tmpl.description.en.toLowerCase().includes(searchLower);
-    return matchCategory && matchTier && matchSearch;
-  });
-
-  const formatPrice = (price: number) =>
-    new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(price);
-
-  const tierColors: Record<string, string> = {
-    basic: '#4ade80',
-    premium: '#a855f7',
-    exclusive: '#f59e0b',
+  const handleSelectTemplate = (templateId: string) => {
+    if (!user) {
+      router.push(`/auth/login?next=${encodeURIComponent(`/customize/${templateId}`)}`);
+      return;
+    }
+    router.push(`/customize/${templateId}`);
   };
 
+  const resetFilters = () => {
+    setSelectedTier('all');
+    setSelectedCategory('all');
+    setSearchQuery('');
+    setSortOrder('default');
+    router.replace('/catalog');
+  };
+
+  const tierTabs: Array<{ value: 'all' | PriceTier; label: string }> = [
+    { value: 'all', label: tr('Semua Kelas', 'All Classes') },
+    { value: 'basic', label: 'Basic' },
+    { value: 'premium', label: 'Premium' },
+    { value: 'exclusive', label: 'Exclusive' },
+  ];
+
+  const categoryTabs: Array<{ value: 'all' | TemplateCategory; label: string }> = [
+    { value: 'all', label: tr('Semua Kategori', 'All Categories') },
+    { value: 'gift', label: CATEGORY_LABELS.gift[language] },
+    { value: 'greeting', label: CATEGORY_LABELS.greeting[language] },
+    { value: 'wedding', label: CATEGORY_LABELS.wedding[language] },
+  ];
+
   return (
-    <>
+    <div className={styles.page}>
       <div className={styles.container}>
         <header className={styles.header}>
-          <h1 className={styles.title}>{tr('Katalog Templat', 'Template Catalog')}</h1>
-          <p className={styles.subtitle}>{tr('Pilih templat sempurna untuk momen spesial Anda', 'Choose the perfect template for your special moment')}</p>
+          <div>
+            <p className={styles.kicker}>
+              {tr('Pilih Template — Edit — Pratinjau — Bayar', 'Choose Template — Edit — Preview — Pay')}
+            </p>
+            <h1 className={styles.title}>{tr('Katalog Template', 'Template Catalog')}</h1>
+            <p className={styles.subtitle}>
+              {tr(
+                'Saring template berdasarkan kelas harga dan kategori, lihat animasi halaman pembuka secara langsung, lalu kustomisasi konten Anda.',
+                'Filter templates by price class and category, inspect live opening animations, and customize your gift in minutes.'
+              )}
+            </p>
+          </div>
+
+          <div className={styles.controls}>
+            <div className={styles.searchBar}>
+              <Search size={17} strokeWidth={1.75} className={styles.searchIcon} />
+              <input
+                type="text"
+                className={styles.searchInput}
+                placeholder={tr('Cari fitur atau nama template...', 'Search features or template name...')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+
+            <select
+              aria-label={tr('Urutkan katalog', 'Sort catalog')}
+              className={styles.sortSelect}
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as 'default' | 'price_asc' | 'price_desc')}
+            >
+              <option value="default">{tr('Urutan Bawaan', 'Default Order')}</option>
+              <option value="price_asc">{tr('Harga: Rendah ke Tinggi', 'Price: Low to High')}</option>
+              <option value="price_desc">{tr('Harga: Tinggi ke Rendah', 'Price: High to Low')}</option>
+            </select>
+          </div>
         </header>
 
-        <div className={styles.filters}>
-          <div className={styles.searchBar}>
-            <svg className={styles.searchIcon} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input
-              type="text"
-              className={styles.searchInput}
-              placeholder={tr('Cari templat...', 'Search templates...')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+        <div className={styles.filterBar}>
+          <div className={styles.filterGroup} role="group" aria-label={tr('Filter kelas', 'Filter by class')}>
+            <span className={styles.filterLabel}>{tr('Kelas:', 'Class:')}</span>
+            <div className={styles.filterPills}>
+              {tierTabs.map((tab) => (
+                <button
+                  key={tab.value}
+                  type="button"
+                  className={`${styles.filterPill} ${
+                    selectedTier === tab.value ? styles.filterPillActive : ''
+                  }`}
+                  onClick={() => setSelectedTier(tab.value)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className={styles.tabs}>
-            {['all', 'wedding', 'greeting', 'gift'].map(cat => (
-              <button
-                key={cat}
-                className={`${styles.tab} ${activeCategory === cat ? styles.active : ''}`}
-                onClick={() => setActiveCategory(cat)}
-              >
-                {cat === 'all' ? tr('Semua', 'All') :
-                 cat === 'wedding' ? tr('Pernikahan', 'Wedding') :
-                 cat === 'greeting' ? tr('Kartu Ucapan', 'Greeting') :
-                 tr('Hadiah', 'Gift')}
-              </button>
-            ))}
-          </div>
-
-          <div className={styles.tiers}>
-            {['all', 'basic', 'premium', 'exclusive'].map(tier => (
-              <button
-                key={tier}
-                className={`${styles.tierBtn} ${activeTier === tier ? styles.active : ''}`}
-                onClick={() => setActiveTier(tier)}
-              >
-                {tier === 'all' ? tr('Semua Tingkat', 'All Tiers') : tier.charAt(0).toUpperCase() + tier.slice(1)}
-              </button>
-            ))}
+          <div className={styles.filterGroup} role="group" aria-label={tr('Filter kategori', 'Filter by category')}>
+            <span className={styles.filterLabel}>{tr('Kategori:', 'Category:')}</span>
+            <div className={styles.filterPills}>
+              {categoryTabs.map((tab) => (
+                <button
+                  key={tab.value}
+                  type="button"
+                  className={`${styles.filterPill} ${
+                    selectedCategory === tab.value ? styles.filterPillActive : ''
+                  }`}
+                  onClick={() => setSelectedCategory(tab.value)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         <div className={styles.grid}>
           {filteredTemplates.length > 0 ? (
-            filteredTemplates.map((template, index) => {
-              const scheme = template.colorSchemes[0];
-              const discountPct = template.discount ?? (template.originalPrice ? Math.round((1 - template.price / template.originalPrice) * 100) : 0);
-              return (
-                <div key={template.id} className={styles.card} style={{ animationDelay: `${index * 0.08}s` }}>
-                  <div
-                    className={styles.preview}
-                    style={{ background: `linear-gradient(135deg, ${scheme?.primary ?? '#7c3aed'}, ${scheme?.secondary ?? '#db2777'})` }}
-                  >
-                    {/* Decorative elements */}
-                    <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1rem', textAlign: 'center' }}>
-                      <p style={{ color: `${scheme?.primary ?? '#fff'}aa`, fontSize: '0.65rem', letterSpacing: '0.3em', textTransform: 'uppercase', marginBottom: '0.5rem' }}>✦ Preview ✦</p>
-                      <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff', fontFamily: 'Outfit, sans-serif', textShadow: '0 2px 10px rgba(0,0,0,0.5)', lineHeight: 1.2 }}>
-                        {template.name[language]}
-                      </div>
-                      <div style={{ width: 40, height: 1, background: 'rgba(255,255,255,0.4)', margin: '0.5rem auto' }} />
-                      <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.72rem' }}>
-                        {template.features.slice(0, 2).map(f => f[language === 'id' ? 'id' : 'en']).join(' · ')}
-                      </p>
-                    </div>
+            filteredTemplates.map((template) => {
+              const activeScheme = cardSchemes[template.id] ?? 0;
+              const discountPct =
+                template.discount ??
+                (template.originalPrice
+                  ? Math.round((1 - template.price / template.originalPrice) * 100)
+                  : 0);
 
-                    <div className={styles.badges}>
-                      <span className={styles.categoryBadge}>
-                        {template.category === 'wedding' ? tr('Pernikahan', 'Wedding') :
-                         template.category === 'greeting' ? tr('Kartu Ucapan', 'Greeting') :
-                         tr('Hadiah', 'Gift')}
-                      </span>
-                      <span className={styles.tierBadge} style={{ background: tierColors[template.tier] ?? '#888', color: '#000' }}>
-                        {template.tier}
-                      </span>
-                    </div>
-                    <div className={styles.quickPreviewOverlay}>
-                      <button
-                        className={styles.previewBtn}
-                        onClick={(e) => { e.stopPropagation(); setQuickPreview(template); }}
-                      >
-                        {tr('Pratinjau Cepat', 'Quick Preview')}
-                      </button>
-                    </div>
+              return (
+                <article key={template.id} className={styles.card}>
+                  <div className={styles.previewStage}>
+                    <TemplateQuickPreview
+                      template={template}
+                      language={language}
+                      schemeIndex={activeScheme}
+                    />
+                    <button
+                      type="button"
+                      className={styles.previewTrigger}
+                      onClick={() =>
+                        setQuickPreview({ template, schemeIndex: activeScheme })
+                      }
+                    >
+                      <Eye size={15} strokeWidth={1.75} />
+                      <span>{tr('Pratinjau Penuh', 'Full Preview')}</span>
+                    </button>
                   </div>
 
                   <div className={styles.content}>
-                    <h3 className={styles.cardTitle}>{template.name[language]}</h3>
+                    <div className={styles.cardTop}>
+                      <h2 className={styles.cardTitle}>{template.name[language]}</h2>
+                      <span className={styles.tierBadge}>
+                        {TIER_LABELS[template.tier][language]}
+                      </span>
+                    </div>
+
+                    <p className={styles.capacityNote}>
+                      {getTemplateCapacitySummary(template, language)}
+                    </p>
+
                     <p className={styles.description}>{template.description[language]}</p>
 
+                    <div className={styles.paletteRow}>
+                      <span className={styles.paletteLabel}>
+                        {tr('Coba skema warna:', 'Try color palette:')}
+                      </span>
+                      <div className={styles.swatches}>
+                        {template.colorSchemes.map((s, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            className={`${styles.swatch} ${
+                              activeScheme === idx ? styles.swatchActive : ''
+                            }`}
+                            style={{ background: s.primary, borderColor: s.background }}
+                            onClick={() =>
+                              setCardSchemes((prev) => ({ ...prev, [template.id]: idx }))
+                            }
+                            aria-label={`Palette ${idx + 1}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <ul className={styles.featureList}>
+                      {template.features.map((f, idx) => (
+                        <li key={idx} className={styles.featureItem}>
+                          <span className={styles.featureDash} aria-hidden="true">—</span>
+                          <span>{f[language]}</span>
+                        </li>
+                      ))}
+                    </ul>
+
                     <div className={styles.priceSection}>
-                      <span className={styles.currentPrice}>{formatPrice(template.price)}</span>
-                      {(template.originalPrice ?? 0) > template.price && (
-                        <>
-                          <span className={styles.originalPrice}>{formatPrice(template.originalPrice!)}</span>
-                          <span className={styles.discount}>-{discountPct}%</span>
-                        </>
+                      <div>
+                        <span className={styles.currentPrice}>{formatPrice(template.price)}</span>
+                        {(template.originalPrice ?? 0) > template.price && (
+                          <span className={styles.originalPrice}>
+                            {formatPrice(template.originalPrice!)}
+                          </span>
+                        )}
+                      </div>
+                      {discountPct > 0 && (
+                        <span className={styles.discount}>
+                          {tr(`Hemat ${discountPct}%`, `Save ${discountPct}%`)}
+                        </span>
                       )}
                     </div>
 
-                    <button
-                      className={styles.selectBtn}
-                      onClick={() => router.push(`/customize/${template.id}`)}
-                    >
-                      {tr('Pilih Templat', 'Choose Template')}
-                    </button>
+                    <div className={styles.cardActions}>
+                      <button
+                        type="button"
+                        className={styles.selectBtn}
+                        onClick={() => handleSelectTemplate(template.id)}
+                      >
+                        {tr('Pilih & Edit Template', 'Select & Customize')}
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.previewOutlineBtn}
+                        onClick={() =>
+                          setQuickPreview({ template, schemeIndex: activeScheme })
+                        }
+                      >
+                        {tr('Pratinjau', 'Preview')}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                </article>
               );
             })
           ) : (
             <div className={styles.emptyState}>
-              <div className={styles.emptyIcon}>
-                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <path d="M8 12h8M12 8v8"></path>
-                </svg>
-              </div>
-              <p className={styles.emptyText}>{tr('Tidak ada templat ditemukan.', 'No templates found.')}</p>
-              <button className={styles.clearBtn} onClick={() => { setSearchQuery(''); setActiveCategory('all'); setActiveTier('all'); }}>
-                {tr('Hapus Filter', 'Clear Filters')}
+              <p className={styles.emptyTitle}>
+                {tr('Belum ada template untuk filter ini', 'No templates match this filter yet')}
+              </p>
+              <p className={styles.emptyText}>
+                {tr(
+                  'Template tambahan untuk kelas dan kategori lain sedang dalam tahap kurasi. Saat ini template aktif tersedia pada kelas Premium kategori Hadiah.',
+                  'Additional templates for other classes and categories are being prepared. Active templates are currently available under the Premium Gift class.'
+                )}
+              </p>
+              <button type="button" className={styles.clearBtn} onClick={resetFilters}>
+                {tr('Tampilkan Semua Template', 'Show All Templates')}
               </button>
             </div>
           )}
         </div>
       </div>
 
-      {/* Quick Preview Modal */}
       {quickPreview && (
-        <div
-          style={{
-            position: 'fixed', inset: 0, zIndex: 1000,
-            background: 'rgba(0,0,0,0.85)',
-            backdropFilter: 'blur(12px)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            padding: '2rem',
-          }}
-          onClick={() => setQuickPreview(null)}
-        >
-          <div
-            style={{
-              width: '100%', maxWidth: 860,
-              background: 'hsl(240,20%,10%)',
-              border: `1px solid ${quickPreview.colorSchemes[0].primary}44`,
-              borderRadius: 28,
-              overflow: 'hidden',
-              boxShadow: `0 0 80px ${quickPreview.colorSchemes[0].primary}33`,
-              display: 'flex',
-              flexDirection: 'column',
-              maxHeight: '90vh',
-            }}
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Modal header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.75rem', borderBottom: `1px solid ${quickPreview.colorSchemes[0].primary}22` }}>
+        <div className={styles.modalOverlay} onClick={() => setQuickPreview(null)}>
+          <div className={styles.modalDialog} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.modalHeader}>
               <div>
-                <h2 style={{ color: quickPreview.colorSchemes[0].primary, fontFamily: 'Outfit, sans-serif', fontSize: '1.3rem', fontWeight: 800, margin: 0 }}>{quickPreview.name[language]}</h2>
-                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.8rem', margin: '0.2rem 0 0' }}>{quickPreview.category} · {quickPreview.tier}</p>
+                <h2 className={styles.modalTitle}>{quickPreview.template.name[language]}</h2>
+                <p className={styles.modalMeta}>
+                  {TIER_LABELS[quickPreview.template.tier][language]} —{' '}
+                  {formatPrice(quickPreview.template.price)} (
+                  {tr('bayar sekali, tanpa langganan', 'one-time payment')})
+                </p>
               </div>
-              <button onClick={() => setQuickPreview(null)} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', width: 36, height: 36, borderRadius: '50%', cursor: 'pointer', fontSize: '1.1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
+              <button
+                type="button"
+                className={styles.modalClose}
+                onClick={() => setQuickPreview(null)}
+                aria-label="Close modal"
+              >
+                <X size={18} strokeWidth={1.75} />
+              </button>
             </div>
 
-            {/* Visual preview */}
-            <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-              {/* Left: visual opening screen preview */}
-              <TemplateQuickPreview template={quickPreview} language={language} />
+            <div className={styles.modalBody}>
+              <div className={styles.modalStage}>
+                <TemplateQuickPreview
+                  template={quickPreview.template}
+                  language={language}
+                  schemeIndex={quickPreview.schemeIndex}
+                />
+              </div>
 
-              {/* Right: features */}
-              <div style={{ width: 260, padding: '1.75rem', borderLeft: `1px solid ${quickPreview.colorSchemes[0].primary}22`, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.25rem', background: 'rgba(0,0,0,0.2)' }}>
+              <div className={styles.modalSidebar}>
                 <div>
-                  <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.75rem' }}>Fitur</p>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    {quickPreview.features.map((f, i) => (
-                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.85rem', color: 'rgba(255,255,255,0.75)' }}>
-                        <span style={{ color: quickPreview.colorSchemes[0].primary, fontSize: '0.7rem' }}>✦</span>
-                        {language === 'id' ? f.id : f.en}
-                      </div>
+                  <p className={styles.sidebarHeading}>
+                    {tr('Pilih Skema Warna', 'Color Palette')}
+                  </p>
+                  <div className={styles.swatches} style={{ marginTop: '0.45rem' }}>
+                    {quickPreview.template.colorSchemes.map((s, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        className={`${styles.swatch} ${
+                          quickPreview.schemeIndex === idx ? styles.swatchActive : ''
+                        }`}
+                        style={{ background: s.primary, borderColor: s.background }}
+                        onClick={() =>
+                          setQuickPreview({
+                            template: quickPreview.template,
+                            schemeIndex: idx,
+                          })
+                        }
+                        aria-label={`Palette ${idx + 1}`}
+                      />
                     ))}
                   </div>
                 </div>
 
-                <div>
-                  <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.75rem' }}>Skema Warna</p>
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    {quickPreview.colorSchemes.map((s, i) => (
-                      <div key={i} style={{ width: 28, height: 28, borderRadius: '50%', background: `linear-gradient(135deg, ${s.primary}, ${s.secondary})`, border: '2px solid rgba(255,255,255,0.15)' }} />
-                    ))}
-                  </div>
-                </div>
+                <p className={styles.sidebarHeading}>
+                  {tr('Fitur Termasuk', 'Included Features')}
+                </p>
+                <ul className={styles.sidebarFeatures}>
+                  {quickPreview.template.features.map((f, i) => (
+                    <li key={i}>
+                      <span aria-hidden="true">—</span> {f[language]}
+                    </li>
+                  ))}
+                </ul>
 
-                <div style={{ marginTop: 'auto' }}>
-                  <div style={{ marginBottom: '0.5rem' }}>
-                    <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)', textDecoration: 'line-through' }}>{formatPrice(quickPreview.originalPrice ?? quickPreview.price)}</span>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff', fontFamily: 'Outfit, sans-serif' }}>{formatPrice(quickPreview.price)}</div>
+                <div className={styles.modalFooter}>
+                  <div className={styles.modalPriceRow}>
+                    <span className={styles.modalPrice}>
+                      {formatPrice(quickPreview.template.price)}
+                    </span>
+                    {quickPreview.template.originalPrice && (
+                      <span className={styles.originalPrice}>
+                        {formatPrice(quickPreview.template.originalPrice)}
+                      </span>
+                    )}
                   </div>
                   <button
-                    style={{ width: '100%', padding: '0.75rem', background: `linear-gradient(135deg, ${quickPreview.colorSchemes[0].primary}, ${quickPreview.colorSchemes[0].secondary})`, color: '#fff', border: 'none', borderRadius: 12, fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem', fontFamily: 'Outfit, sans-serif' }}
-                    onClick={() => router.push(`/customize/${quickPreview.id}`)}
+                    type="button"
+                    className={styles.selectBtn}
+                    onClick={() => handleSelectTemplate(quickPreview.template.id)}
                   >
-                    {language === 'id' ? 'Pilih Template Ini' : 'Use This Template'}
+                    {tr('Gunakan Template Ini', 'Use This Template')}
                   </button>
                 </div>
               </div>
@@ -270,6 +428,37 @@ export default function CatalogPage() {
           </div>
         </div>
       )}
-    </>
+    </div>
+  );
+}
+
+export default function CatalogPage() {
+  return (
+    <Suspense
+      fallback={
+        <div
+          style={{
+            minHeight: 'calc(100vh - 72px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'var(--bg-dark)',
+          }}
+        >
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              border: '3px solid var(--border)',
+              borderTopColor: 'var(--primary)',
+              borderRadius: '50%',
+              animation: 'spin 0.8s linear infinite',
+            }}
+          />
+        </div>
+      }
+    >
+      <CatalogInner />
+    </Suspense>
   );
 }

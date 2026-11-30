@@ -1,15 +1,274 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Gift } from 'lucide-react';
 import type { Template } from '@/types';
+import styles from './TemplateQuickPreview.module.css';
 
 interface TemplateQuickPreviewProps {
   template: Template;
   language?: string;
+  schemeIndex?: number;
+  compact?: boolean;
+  recipientName?: string;
+  introText?: string;
 }
 
-export default function TemplateQuickPreview({ template, language = 'id' }: TemplateQuickPreviewProps) {
-  const col = template.colorSchemes[0] || {
+const PETAL_SEEDS = [
+  { id: 0, left: 6, size: 17, dur: 7.4, delay: -1.2, sway: 16, opacity: 0.76 },
+  { id: 1, left: 14, size: 13, dur: 9.1, delay: -5.4, sway: -14, opacity: 0.62 },
+  { id: 2, left: 23, size: 19, dur: 8.2, delay: -2.8, sway: 20, opacity: 0.78 },
+  { id: 3, left: 32, size: 14, dur: 10.4, delay: -7.1, sway: -18, opacity: 0.58 },
+  { id: 4, left: 41, size: 16, dur: 7.9, delay: -0.6, sway: 14, opacity: 0.72 },
+  { id: 5, left: 50, size: 20, dur: 8.8, delay: -4.2, sway: -16, opacity: 0.8 },
+  { id: 6, left: 59, size: 14, dur: 9.6, delay: -6.3, sway: 18, opacity: 0.64 },
+  { id: 7, left: 68, size: 18, dur: 7.6, delay: -3.1, sway: -15, opacity: 0.75 },
+  { id: 8, left: 77, size: 15, dur: 8.9, delay: -5.9, sway: 15, opacity: 0.68 },
+  { id: 9, left: 85, size: 19, dur: 8.1, delay: -1.9, sway: -20, opacity: 0.76 },
+  { id: 10, left: 92, size: 13, dur: 9.8, delay: -7.8, sway: 12, opacity: 0.6 },
+  { id: 11, left: 19, size: 15, dur: 10.1, delay: -8.5, sway: 12, opacity: 0.56 },
+  { id: 12, left: 64, size: 16, dur: 8.4, delay: -2.2, sway: -12, opacity: 0.7 },
+  { id: 13, left: 46, size: 13, dur: 9.3, delay: -6.9, sway: 14, opacity: 0.58 },
+];
+
+const SAKURA_PETAL_FILTERS = [
+  'none',
+  'hue-rotate(255deg) brightness(1.06)',
+  'hue-rotate(38deg) saturate(1.15) brightness(1.08)',
+];
+
+const STARLIGHT_SKIES = [
+  'linear-gradient(to bottom, #090B14 0%, #13182B 58%, #1C1A28 100%)',
+  'linear-gradient(to bottom, #140B04 0%, #24160A 58%, #322010 100%)',
+  'linear-gradient(to bottom, #060B18 0%, #0E1B36 58%, #15284A 100%)',
+];
+
+function StarlightFireworksCanvas({
+  colors,
+  active,
+}: {
+  colors: string[];
+  active: boolean;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const palette = colors.length > 0 ? colors : ['#FFD700', '#FFA500', '#FF6B35', '#FFFFFF'];
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let width = (canvas.width = canvas.clientWidth || 320);
+    let height = (canvas.height = canvas.clientHeight || 360);
+    let rafId = 0;
+    let frameCount = 0;
+
+    interface Spark {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      alpha: number;
+      size: number;
+      decay: number;
+      color: string;
+    }
+
+    interface Rocket {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      targetY: number;
+      color: string;
+    }
+
+    interface Dust {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      alpha: number;
+      size: number;
+    }
+
+    const sparks: Spark[] = [];
+    const rockets: Rocket[] = [];
+    const dust: Dust[] = Array.from({ length: 24 }, (_, idx) => ({
+      x: ((idx * 53) % 100) * 0.01 * width,
+      y: ((idx * 37) % 100) * 0.01 * height,
+      vx: ((idx % 5) - 2) * 0.09,
+      vy: -0.18 - (idx % 4) * 0.08,
+      alpha: 0.16 + (idx % 5) * 0.09,
+      size: 1 + (idx % 2) * 0.7,
+    }));
+
+    const burst = (x: number, y: number, color: string) => {
+      const count = 28;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+        const speed = 1.1 + Math.random() * 2.5;
+        sparks.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          size: 1.2 + Math.random() * 1.4,
+          decay: 0.018 + Math.random() * 0.014,
+          color,
+        });
+      }
+    };
+
+    const launchRocket = () => {
+      rockets.push({
+        x: width * (0.18 + Math.random() * 0.64),
+        y: height * 0.92,
+        vx: (Math.random() - 0.5) * 0.9,
+        vy: -(3.4 + Math.random() * 2.2),
+        targetY: height * (0.16 + Math.random() * 0.34),
+        color: palette[Math.floor(Math.random() * palette.length)],
+      });
+    };
+
+    // Draw a crisp static burst when reduced motion is preferred
+    if (reducedMotion) {
+      ctx.clearRect(0, 0, width, height);
+      burst(width * 0.28, height * 0.26, palette[0]);
+      burst(width * 0.74, height * 0.24, palette[1] || palette[0]);
+      for (let step = 0; step < 8; step++) {
+        sparks.forEach((p) => {
+          p.vy += 0.035;
+          p.x += p.vx;
+          p.y += p.vy;
+        });
+      }
+      sparks.forEach((p) => {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = 0.82;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      return;
+    }
+
+    // Immediate opening fireworks so preview looks alive on frame 1
+    burst(width * 0.26, height * 0.24, palette[0]);
+    launchRocket();
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver((entries) => {
+            for (const entry of entries) {
+              const nextW = Math.max(120, Math.floor(entry.contentRect.width));
+              const nextH = Math.max(120, Math.floor(entry.contentRect.height));
+              if (nextW !== width || nextH !== height) {
+                width = canvas.width = nextW;
+                height = canvas.height = nextH;
+              }
+            }
+          })
+        : null;
+    resizeObserver?.observe(canvas);
+
+    const tick = () => {
+      if (!active) return;
+      frameCount += 1;
+
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalCompositeOperation = 'source-over';
+
+      // Ambient drifting starlight dust
+      for (const d of dust) {
+        d.x += d.vx;
+        d.y += d.vy;
+        if (d.y < 0) {
+          d.y = height;
+          d.x = Math.random() * width;
+        }
+        ctx.fillStyle = `rgba(255, 255, 255, ${d.alpha})`;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (frameCount % 52 === 0 && rockets.length < 3) {
+        launchRocket();
+      }
+
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.x += r.vx;
+        r.y += r.vy;
+        r.vy += 0.025;
+
+        ctx.fillStyle = r.color;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (r.y <= r.targetY || r.vy >= -0.4) {
+          burst(r.x, r.y, r.color);
+          rockets.splice(i, 1);
+        }
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.vy += 0.036;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    if (active) {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
+    };
+  }, [colors, active]);
+
+  return <canvas ref={canvasRef} className={styles.fireworksCanvas} aria-hidden="true" />;
+}
+
+export default function TemplateQuickPreview({
+  template,
+  language = 'id',
+  schemeIndex = 0,
+  compact = false,
+  recipientName,
+  introText,
+}: TemplateQuickPreviewProps) {
+  const safeIndex =
+    schemeIndex >= 0 && schemeIndex < template.colorSchemes.length ? schemeIndex : 0;
+  const col = template.colorSchemes[safeIndex] || {
     primary: '#E8547A',
     secondary: '#F4A0B5',
     accent: '#FFD6E7',
@@ -17,151 +276,251 @@ export default function TemplateQuickPreview({ template, language = 'id' }: Temp
     text: '#FFE8F0',
   };
 
-  // Prevent all mouse interactions / clicks inside the preview
-  const wrapperStyle: React.CSSProperties = {
-    flex: 1,
-    position: 'relative',
-    overflow: 'hidden',
-    pointerEvents: 'none',
-    userSelect: 'none',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '2rem',
-    background: col.background,
-    color: col.text,
-    textAlign: 'center',
-  };
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
+  const [countdown, setCountdown] = useState(3);
 
-  // 1. Sakura Gift Template Opening Screen Preview
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]) setInView(entries[0].isIntersecting);
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (template.id !== 'starlight-celebration' || !inView) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setCountdown((prev) => (prev <= 1 ? 3 : prev - 1));
+    }, 1400);
+    return () => window.clearInterval(timer);
+  }, [template.id, inView]);
+
+  const stageClass = `${styles.stage} ${compact ? styles.stageCompact : ''}`;
+
   if (template.id === 'sakura-gift') {
-    return (
-      <div style={wrapperStyle}>
-        {/* Background glow circles */}
-        <div style={{ position: 'absolute', width: 280, height: 280, borderRadius: '50%', background: `${col.primary}15`, top: -60, right: -60 }} />
-        <div style={{ position: 'absolute', width: 200, height: 200, borderRadius: '50%', background: `${col.secondary}15`, bottom: -40, left: -40 }} />
+    const petalFilter = SAKURA_PETAL_FILTERS[safeIndex % SAKURA_PETAL_FILTERS.length];
+    const displayRecipient =
+      recipientName || (language === 'id' ? 'Nama Penerima' : 'Recipient Name');
 
-        {/* Japanese decorative top */}
-        <div style={{ fontSize: '0.7rem', letterSpacing: '0.4em', color: col.primary, opacity: 0.7, marginBottom: '1.5rem', textTransform: 'uppercase' }}>
-          ✿ お誕生日おめでとう ✿
+    return (
+      <div
+        ref={containerRef}
+        className={stageClass}
+        style={{ background: col.background, color: col.text }}
+      >
+        <div className={styles.petalLayer} aria-hidden="true">
+          {PETAL_SEEDS.map((p) => (
+            <div
+              key={p.id}
+              className={styles.petal}
+              style={
+                {
+                  '--petal-left': `${p.left}%`,
+                  '--petal-size': `${compact ? Math.round(p.size * 0.82) : p.size}px`,
+                  '--petal-dur': `${p.dur}s`,
+                  '--petal-delay': `${p.delay}s`,
+                  '--petal-sway': `${p.sway}px`,
+                  '--petal-opacity': p.opacity,
+                } as React.CSSProperties
+              }
+            >
+              <img
+                src="/pink_flower_single.png"
+                alt=""
+                className={styles.petalImg}
+                style={{ filter: petalFilter }}
+              />
+            </div>
+          ))}
         </div>
 
-        {/* Gift Box (Non-clickable, animated) */}
-        <div style={{ position: 'relative', marginBottom: '2rem', animation: 'sgFloat 3s ease-in-out infinite' }}>
-          <div style={{ width: 140, height: 120, background: `linear-gradient(135deg, ${col.primary}, ${col.secondary})`, borderRadius: '12px 12px 16px 16px', position: 'relative', boxShadow: `0 0 40px ${col.primary}66, 0 15px 40px rgba(0,0,0,0.5)`, animation: 'sgPulse 2s ease-in-out infinite' }}>
-            {/* Box lid */}
-            <div style={{ position: 'absolute', top: -24, left: -8, right: -8, height: 38, background: `linear-gradient(135deg, ${col.accent}, ${col.primary})`, borderRadius: '10px 10px 0 0', zIndex: 2 }} />
-            {/* Ribbon vertical */}
-            <div style={{ position: 'absolute', left: '50%', top: -24, bottom: 0, width: 18, transform: 'translateX(-50%)', background: `${col.accent}cc`, zIndex: 3 }} />
-            {/* Ribbon horizontal */}
-            <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: 18, transform: 'translateY(-50%)', background: `${col.accent}cc`, zIndex: 3 }} />
-            {/* Bow */}
-            <div style={{ position: 'absolute', top: -48, left: '50%', transform: 'translateX(-50%)', zIndex: 4, fontSize: '2.2rem', animation: 'sgFloat 2s ease-in-out infinite reverse' }}>🎀</div>
-            {/* Star sparkles */}
-            {[
-              { top: '-10px', right: '-15px', size: '1.1rem' },
-              { top: '15px', left: '-18px', size: '0.85rem' },
-              { bottom: '10px', right: '-12px', size: '0.95rem' },
-            ].map((s, i) => (
-              <span key={i} style={{ position: 'absolute', ...s, fontSize: s.size, animation: `sgFloat ${1.5 + i * 0.3}s ease-in-out ${i * 0.2}s infinite` }}>✨</span>
-            ))}
+        <div className={styles.sakuraContent}>
+          <div className={styles.sakuraJp} style={{ color: col.secondary }}>
+            お誕生日おめでとう
           </div>
-        </div>
 
-        {/* Title & Subtitle */}
-        <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: 'clamp(1.75rem, 5vw, 2.75rem)', fontWeight: 700, color: col.primary, margin: '0 0 0.35rem', lineHeight: 1.1, textShadow: `0 0 30px ${col.primary}88` }}>
-          Happy Birthday
-        </h1>
-        <h2 style={{ fontFamily: 'Outfit, sans-serif', fontSize: 'clamp(1.2rem, 3.5vw, 1.8rem)', fontWeight: 300, color: col.text, margin: '0 0 1.25rem', opacity: 0.9 }}>
-          ✨ {language === 'id' ? 'Nama Penerima' : 'Recipient Name'} ✨
-        </h2>
-        <p style={{ fontSize: '0.85rem', color: col.secondary, letterSpacing: '0.05em', marginBottom: '2rem', opacity: 0.8, maxWidth: '80%' }}>
-          🌸 {language === 'id' ? 'Hadiah spesial untukmu' : 'A special present for you'} 🌸
-        </p>
+          <div className={styles.giftFloatWrap}>
+            <div
+              className={styles.giftBox}
+              style={{
+                background: `linear-gradient(135deg, ${col.primary}, ${col.secondary})`,
+              }}
+            >
+              <div
+                className={styles.giftLid}
+                style={{
+                  background: `linear-gradient(135deg, ${col.accent}, ${col.primary})`,
+                }}
+              />
+              <div className={styles.ribbonV} style={{ background: `${col.accent}DD` }} />
+              <div className={styles.ribbonH} style={{ background: `${col.accent}DD` }} />
 
-        {/* Non-clickable button simulating the open action */}
-        <div style={{ padding: '0.75rem 2.25rem', background: `linear-gradient(135deg, ${col.primary}, ${col.secondary})`, borderRadius: '999px', color: '#fff', fontSize: '0.95rem', fontWeight: 700, letterSpacing: '0.05em', boxShadow: `0 6px 20px ${col.primary}66`, animation: 'sgPulse 2s ease-in-out infinite', opacity: 0.95 }}>
-          🎁 {language === 'id' ? 'Buka Hadiahmu' : 'Open Your Gift'}
-        </div>
+              <svg
+                className={styles.giftBow}
+                width={compact ? 42 : 52}
+                height={compact ? 24 : 30}
+                viewBox="0 0 56 32"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M28 20 C20 6, 4 6, 6 18 C8 27, 21 25, 28 20 Z"
+                  fill={col.accent}
+                  stroke={col.primary}
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M28 20 C36 6, 52 6, 50 18 C48 27, 35 25, 28 20 Z"
+                  fill={col.accent}
+                  stroke={col.primary}
+                  strokeWidth="1.5"
+                />
+                <circle cx="28" cy="20" r="5" fill={col.primary} stroke={col.accent} strokeWidth="2" />
+              </svg>
 
-        <p style={{ marginTop: '1.25rem', fontSize: '0.7rem', opacity: 0.3, letterSpacing: '0.15em' }}>
-          FROM {language === 'id' ? 'NAMA PENGIRIM' : 'SENDER NAME'}
-        </p>
-      </div>
-    );
-  }
+              <svg
+                className={`${styles.glint} ${styles.glintA}`}
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M8 0 L9.8 6.2 L16 8 L9.8 9.8 L8 16 L6.2 9.8 L0 8 L6.2 6.2 Z" fill={col.accent} />
+              </svg>
+              <svg
+                className={`${styles.glint} ${styles.glintB}`}
+                width="11"
+                height="11"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M8 0 L9.8 6.2 L16 8 L9.8 9.8 L8 16 L6.2 9.8 L0 8 L6.2 6.2 Z" fill={col.secondary} />
+              </svg>
+              <svg
+                className={`${styles.glint} ${styles.glintC}`}
+                width="12"
+                height="12"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M8 0 L9.8 6.2 L16 8 L9.8 9.8 L8 16 L6.2 9.8 L0 8 L6.2 6.2 Z" fill={col.accent} />
+              </svg>
+            </div>
+          </div>
 
-  // 2. Starlight Celebration Opening Screen Preview
-  if (template.id === 'starlight-celebration') {
-    return (
-      <div style={{ ...wrapperStyle, background: 'linear-gradient(to bottom, #0a0a1a 0%, #1a1a3a 50%, #2a1a3a 100%)' }}>
-        {/* CSS Stars Background */}
-        <div style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(1px 1px at 20px 30px, #fff, rgba(0,0,0,0)), radial-gradient(1.5px 1.5px at 40px 70px, #fff, rgba(0,0,0,0)), radial-gradient(1px 1px at 50px 160px, #ddd, rgba(0,0,0,0)), radial-gradient(1.5px 1.5px at 90px 40px, #fff, rgba(0,0,0,0))', backgroundRepeat: 'repeat', backgroundSize: '150px 150px', opacity: 0.6 }} />
-        
-        {/* Fireworks spark at top */}
-        <div style={{ position: 'absolute', top: 20, left: '50%', width: 4, height: 4, background: '#fff', borderRadius: '50%', boxShadow: `0 0 20px 10px ${col.primary}`, animation: 'sgFloat 2s ease-in-out infinite' }} />
+          <p className={styles.sakuraTitle} style={{ color: col.primary }}>
+            Happy Birthday
+          </p>
+          <p className={styles.sakuraRecipient} style={{ color: col.text }}>
+            {displayRecipient}
+          </p>
 
-        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: 220, height: 220 }}>
-          {/* Dashed Heart Outline */}
-          <svg viewBox="0 0 100 100" style={{ position: 'absolute', width: '100%', height: '100%', overflow: 'visible', animation: 'sgPulse 2s infinite' }}>
-            <path d="M50,88 C50,88 10,55 10,30 C10,15 25,10 38,20 C50,30 50,30 50,30 C50,30 50,30 62,20 C75,10 90,15 90,30 C90,55 50,88 50,88 Z" fill="none" stroke={col.primary} strokeWidth="2" strokeDasharray="4 4" strokeLinecap="round" />
-          </svg>
-          
-          <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 10 }}>
-            <p style={{ margin: 0, fontSize: '0.9rem', maxWidth: 140, lineHeight: 1.2, fontWeight: 600, color: '#fff', textShadow: '0 2px 4px rgba(0,0,0,0.8)' }}>
-              {language === 'id' ? "mari rayakan hari spesialmu" : "lets celebrate your spesial day"}
+          {!compact && (
+            <p className={styles.sakuraNote} style={{ color: col.secondary }}>
+              {language === 'id' ? 'Hadiah spesial untukmu' : 'This is a present for you'}
             </p>
-            <p style={{ margin: '5px 0', fontSize: '0.8rem', opacity: 0.8, color: '#fff' }}>in</p>
-            <div style={{ fontSize: '3.5rem', fontWeight: 900, lineHeight: 1, color: col.primary, textShadow: `0 0 15px ${col.primary}` }}>3</div>
+          )}
+
+          <div
+            className={styles.sakuraBtn}
+            style={{
+              background: `linear-gradient(135deg, ${col.primary}, ${col.secondary})`,
+            }}
+          >
+            <Gift size={compact ? 12 : 14} strokeWidth={2} />
+            <span>{language === 'id' ? 'Buka Hadiahmu' : 'Open Your Gift'}</span>
           </div>
         </div>
       </div>
     );
   }
 
-  // 3. Default/Fallback Opening Screen Preview (e.g. for future wedding templates)
-  if (template.category === 'wedding') {
+  if (template.id === 'starlight-celebration') {
+    const skyBg = STARLIGHT_SKIES[safeIndex % STARLIGHT_SKIES.length];
+    const fireworksColors = [col.primary, col.secondary, col.accent, '#FFFFFF'];
+    const displayIntro =
+      introText ||
+      (language === 'id'
+        ? 'Mari rayakan hari spesialmu'
+        : "Let's celebrate your special day");
+
     return (
-      <div style={wrapperStyle}>
-        <div style={{ position: 'absolute', width: 300, height: 300, borderRadius: '50%', background: `${col.primary}11`, top: -80, right: -80 }} />
-        <div style={{ position: 'absolute', width: 200, height: 200, borderRadius: '50%', background: `${col.secondary}11`, bottom: -60, left: -60 }} />
-        <p style={{ color: col.primary, fontSize: '0.7rem', letterSpacing: '0.4em', textTransform: 'uppercase', marginBottom: '2rem', opacity: 0.8 }}>✦ {template.category.toUpperCase()} ✦</p>
-        <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2rem, 5vw, 3.5rem)', fontWeight: 300, color: col.text, lineHeight: 1.1, marginBottom: '0.5rem' }}>Rizky</h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', margin: '0.75rem 0' }}>
-          <div style={{ width: 40, height: 1, background: `${col.primary}44` }} />
-          <span style={{ color: col.primary, fontStyle: 'italic', fontSize: '1.2rem' }}>&amp;</span>
-          <div style={{ width: 40, height: 1, background: `${col.primary}44` }} />
+      <div
+        ref={containerRef}
+        className={stageClass}
+        style={{ background: skyBg, color: col.text }}
+      >
+        <div className={styles.starField} aria-hidden="true" />
+        <StarlightFireworksCanvas colors={fireworksColors} active={inView} />
+
+        <div
+          className={styles.starlightSpark}
+          style={{ left: `${22 + countdown * 22}%` }}
+          aria-hidden="true"
+        />
+
+        <img
+          src="/city_silhouette.png"
+          alt=""
+          className={styles.citySilhouette}
+          aria-hidden="true"
+        />
+
+        <div className={styles.heartWrap}>
+          <svg viewBox="0 0 100 100" className={styles.heartSvg} aria-hidden="true">
+            <path
+              d="M50,88 C50,88 10,55 10,30 C10,15 25,10 38,20 C50,30 50,30 50,30 C50,30 50,30 62,20 C75,10 90,15 90,30 C90,55 50,88 50,88 Z"
+              fill="none"
+              stroke={col.primary}
+              strokeWidth="2"
+              strokeDasharray="4 4"
+              strokeLinecap="round"
+            />
+          </svg>
+
+          <div className={styles.heartInner}>
+            <p className={styles.heartIntro}>{displayIntro}</p>
+            <p className={styles.heartIn}>in</p>
+            <div
+              key={countdown}
+              className={styles.heartCount}
+              style={{
+                color: col.primary,
+                textShadow: `0 0 18px ${col.primary}88`,
+              }}
+            >
+              {countdown}
+            </div>
+          </div>
         </div>
-        <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: 'clamp(2rem, 5vw, 3.5rem)', fontWeight: 300, color: col.text, lineHeight: 1.1, marginBottom: '2rem' }}>Amelia</h1>
-        <div style={{ padding: '0.5rem 1.5rem', border: `1px solid ${col.primary}55`, borderRadius: '999px', color: col.text, fontSize: '0.85rem', opacity: 0.8 }}>
-          {language === 'id' ? 'Sabtu, 15 Agustus 2026' : 'Saturday, August 15, 2026'}
-        </div>
-        <p style={{ marginTop: '1rem', opacity: 0.4, fontSize: '0.8rem', color: col.text }}>Ballroom Grand Hotel</p>
       </div>
     );
   }
 
-  // Generic fallback for any other future category
   return (
-    <div style={wrapperStyle}>
-      <div style={{ position: 'absolute', width: 250, height: 250, borderRadius: '50%', background: `${col.primary}15`, top: -60, right: -60 }} />
-      <div style={{ position: 'absolute', width: 180, height: 180, borderRadius: '50%', background: `${col.secondary}15`, bottom: -50, left: -50 }} />
-      <div style={{ fontSize: '3.5rem', marginBottom: '1.25rem', animation: 'sgFloat 3s ease-in-out infinite' }}>
-        {template.category === 'greeting' ? '💌' : '✨'}
-      </div>
-      <p style={{ color: col.primary, fontSize: '0.75rem', letterSpacing: '0.3em', textTransform: 'uppercase', marginBottom: '0.75rem', opacity: 0.9 }}>
-        ✦ {template.category.toUpperCase()} ✦
+    <div
+      ref={containerRef}
+      className={stageClass}
+      style={{ background: col.background, color: col.text }}
+    >
+      <p style={{ fontFamily: 'var(--font-serif)', fontSize: '1.5rem', color: col.text }}>
+        {template.name[language === 'id' ? 'id' : 'en']}
       </p>
-      <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: 'clamp(1.75rem, 5vw, 2.5rem)', fontWeight: 700, color: col.text, marginBottom: '1rem', lineHeight: 1.2 }}>
-        {template.name[language === 'id' ? 'id' : 'en'] || template.name.en}
-      </h1>
-      <p style={{ fontSize: '0.9rem', color: col.secondary, maxWidth: '80%', opacity: 0.8, lineHeight: 1.5 }}>
-        {template.description[language === 'id' ? 'id' : 'en'] || template.description.en}
-      </p>
-      <div style={{ marginTop: '2rem', padding: '0.65rem 2rem', background: `linear-gradient(135deg, ${col.primary}, ${col.secondary})`, borderRadius: '999px', color: '#fff', fontSize: '0.9rem', fontWeight: 600, opacity: 0.9 }}>
-        {language === 'id' ? 'Pratinjau Desain' : 'Design Preview'}
-      </div>
     </div>
   );
 }
