@@ -1,7 +1,27 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronUp,
+  Circle,
+  Diamond,
+  Eye,
+  Heart,
+  Image as ImageIcon,
+  Link2,
+  Monitor,
+  Music,
+  Palette,
+  PenLine,
+  QrCode,
+  Save,
+  Smartphone,
+  Square,
+  X,
+} from 'lucide-react';
 import styles from './customize.module.css';
 import { useAuth } from '@/contexts/AuthContext';
 import { getTemplateById } from '@/data/templates';
@@ -10,22 +30,21 @@ import SakuraGift from '@/app/s/[slug]/templates/SakuraGift';
 import StarlightCelebration from '@/app/s/[slug]/templates/StarlightCelebration';
 import * as storage from '@/lib/storage';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { compressImageFile } from '@/lib/imageCompression';
+import { getDisplayHost } from '@/lib/siteUrl';
 import type { Site } from '@/types';
 
-/* ──────────────────────────────────────────────
-   QR Code renderer with SVG clip-path shapes
-   ────────────────────────────────────────────── */
 const QR_SHAPES = [
-  { id: 'square',   label: 'Kotak',    emoji: '⬛' },
-  { id: 'rounded',  label: 'Bulat',    emoji: '🔘' },
-  { id: 'heart',    label: 'Love',     emoji: '❤️' },
-  { id: 'star',     label: 'Bintang',  emoji: '⭐' },
-  { id: 'diamond',  label: 'Berlian',  emoji: '💎' },
-  { id: 'circle',   label: 'Lingkaran',emoji: '⭕' },
+  { id: 'square', label: 'Kotak' },
+  { id: 'rounded', label: 'Bulat' },
+  { id: 'heart', label: 'Hati' },
+  { id: 'star', label: 'Bintang' },
+  { id: 'diamond', label: 'Berlian' },
+  { id: 'circle', label: 'Lingkaran' },
 ] as const;
-type QrShapeId = typeof QR_SHAPES[number]['id'];
 
-// SVG clip-path definitions for each shape
+type QrShapeId = (typeof QR_SHAPES)[number]['id'];
+
 const SHAPE_CLIP_PATHS: Record<QrShapeId, string> = {
   square: 'M0,0 H200 V200 H0 Z',
   rounded: 'M20,0 H180 Q200,0 200,20 V180 Q200,200 180,200 H20 Q0,200 0,180 V20 Q0,0 20,0 Z',
@@ -35,33 +54,45 @@ const SHAPE_CLIP_PATHS: Record<QrShapeId, string> = {
   circle: 'M100,0 A100,100 0 1,1 100,200 A100,100 0 1,1 100,0 Z',
 };
 
+function ShapeIcon({ id }: { id: QrShapeId }) {
+  if (id === 'heart') return <Heart size={16} strokeWidth={1.75} />;
+  if (id === 'diamond') return <Diamond size={16} strokeWidth={1.75} />;
+  if (id === 'circle') return <Circle size={16} strokeWidth={1.75} />;
+  if (id === 'star') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </svg>
+    );
+  }
+  return <Square size={16} strokeWidth={1.75} rx={id === 'rounded' ? 4 : 0} />;
+}
+
 function QrPreview({ text, shape, fg, bg }: { text: string; shape: QrShapeId; fg: string; bg: string }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [svgDataUrl, setSvgDataUrl] = useState<string>('');
 
   useEffect(() => {
     const size = 200;
-    const modules = 21; // 21x21 QR version 1
+    const modules = 21;
     const cell = size / modules;
-
-    // Deterministic "QR-like" pattern from text hash
     let hash = 0;
     for (let i = 0; i < text.length; i++) hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
 
     let rects = '';
     for (let r = 0; r < modules; r++) {
       for (let c = 0; c < modules; c++) {
-        // Finder patterns (corners) — always filled per QR spec
         const isFinderTL = r < 7 && c < 7;
         const isFinderTR = r < 7 && c >= modules - 7;
         const isFinderBL = r >= modules - 7 && c < 7;
-        const isFinderInner = (r >= 2 && r <= 4 && c >= 2 && c <= 4) ||
-                              (r >= 2 && r <= 4 && c >= modules - 5 && c <= modules - 3) ||
-                              (r >= modules - 5 && r <= modules - 3 && c >= 2 && c <= 4);
+        const isFinderInner =
+          (r >= 2 && r <= 4 && c >= 2 && c <= 4) ||
+          (r >= 2 && r <= 4 && c >= modules - 5 && c <= modules - 3) ||
+          (r >= modules - 5 && r <= modules - 3 && c >= 2 && c <= 4);
         const isBorderOuter = isFinderTL || isFinderTR || isFinderBL;
-        const filled = isFinderInner || isBorderOuter
-          ? !(r >= 1 && r <= 5 && c >= 1 && c <= 5 && !isFinderInner && !(r === 0 || r === 6 || c === 0 || c === 6))
-          : (Math.abs(hash + r * 31 + c * 17) % 3 !== 0);
+        const filled =
+          isFinderInner || isBorderOuter
+            ? !(r >= 1 && r <= 5 && c >= 1 && c <= 5 && !isFinderInner && !(r === 0 || r === 6 || c === 0 || c === 6))
+            : Math.abs(hash + r * 31 + c * 17) % 3 !== 0;
 
         if (filled) {
           const x = c * cell;
@@ -72,14 +103,9 @@ function QrPreview({ text, shape, fg, bg }: { text: string; shape: QrShapeId; fg
       }
     }
 
-    // Single full-size QR — clipped to shape. NO tiling/duplication.
     const clipId = `qr-clip-${shape}`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
-      <defs>
-        <clipPath id="${clipId}">
-          <path d="${SHAPE_CLIP_PATHS[shape]}"/>
-        </clipPath>
-      </defs>
+      <defs><clipPath id="${clipId}"><path d="${SHAPE_CLIP_PATHS[shape]}"/></clipPath></defs>
       <rect width="200" height="200" fill="${bg}" rx="4"/>
       <g clip-path="url(#${clipId})">${rects}</g>
     </svg>`;
@@ -87,19 +113,21 @@ function QrPreview({ text, shape, fg, bg }: { text: string; shape: QrShapeId; fg
     setSvgDataUrl(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
   }, [text, shape, fg, bg]);
 
-    if (!svgDataUrl) return <div style={{ width: 200, height: 200, background: '#f0f0f5', borderRadius: 12, border: '1.5px solid #e5e7eb' }} />;
-  return <img src={svgDataUrl} alt="QR Preview" style={{ width: 200, height: 200, borderRadius: 12 }} />;
-
+  if (!svgDataUrl) {
+    return <div style={{ width: 190, height: 190, background: 'var(--bg-section-alt)', borderRadius: 8 }} />;
+  }
+  return <img src={svgDataUrl} alt="QR Preview" style={{ width: 190, height: 190, borderRadius: 8 }} />;
 }
 
-/* ──────────────────────────────────────────────
-   Build mock Site for live preview
-   ────────────────────────────────────────────── */
 function buildMockSite(templateId: string, formData: Record<string, any>, fieldFonts: Record<string, string>): Site {
   const template = getTemplateById(templateId);
   const schemeIdx = typeof formData.colorScheme === 'number' ? formData.colorScheme : 0;
   const scheme = template?.colorSchemes[schemeIdx] ?? {
-    primary: '#D4AF37', secondary: '#8B6914', accent: '#FFE066', background: '#0A0806', text: '#F5EDD6',
+    primary: '#E8547A',
+    secondary: '#F4A0B5',
+    accent: '#FFD6E7',
+    background: '#1A0A0F',
+    text: '#FFE8F0',
   };
   return {
     id: 'preview-mock',
@@ -108,12 +136,12 @@ function buildMockSite(templateId: string, formData: Record<string, any>, fieldF
     slug: 'preview',
     customization: { ...formData, fieldFonts },
     colorScheme: scheme,
-    font: formData.fontFamily ?? 'Outfit',
+    font: formData.fontFamily ?? 'Gilroy',
     qrConfig: {
       shape: formData.qrShape ?? 'rounded',
-      foreground: formData.qrFg ?? '#000000',
-      background: formData.qrBg ?? '#ffffff',
-      cornerColor: formData.qrFg ?? '#000000',
+      foreground: formData.qrFg ?? '#141416',
+      background: formData.qrBg ?? '#FFFFFF',
+      cornerColor: formData.qrFg ?? '#141416',
     },
     status: 'published',
     views: 0,
@@ -127,52 +155,50 @@ function LiveTemplatePreview({ templateId, site }: { templateId: string; site: S
   const col = site.colorScheme;
   const c = site.customization;
   return (
-    <div style={{ minHeight: '100vh', background: col.background, color: col.text, fontFamily: `'${site.font}',sans-serif`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '3rem 1.5rem', textAlign: 'center' }}>
-      <h1 style={{ fontSize: 'clamp(2rem,8vw,4rem)', fontWeight: 800, lineHeight: 1.1, background: `linear-gradient(135deg,${col.primary},${col.secondary})`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-        {String(c.groom_name || c.title || 'Nama Anda')}
-        {c.bride_name && <><br /><span style={{ fontSize: '0.5em', WebkitTextFillColor: 'rgba(255,255,255,0.5)' }}>&amp;</span><br />{String(c.bride_name)}</>}
-      </h1>
-      {(c.wedding_date || c.date) && <p style={{ opacity: 0.6, marginTop: '1rem' }}>{String(c.wedding_date || c.date)}</p>}
-      <p style={{ marginTop: '3rem', opacity: 0.15, fontSize: '0.7rem' }}>Preview • Akuila</p>
+    <div
+      style={{
+        minHeight: '100vh',
+        background: col.background,
+        color: col.text,
+        fontFamily: `'${site.font}', sans-serif`,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '3rem 1.5rem',
+        textAlign: 'center',
+      }}
+    >
+      <p style={{ fontSize: '2.25rem', fontWeight: 700, color: col.primary }}>
+        {String(c.recipient_name || c.title || 'Akuila Preview')}
+      </p>
     </div>
   );
 }
 
-/* ──────────────────────────────────────────────
-   Media & Font options
-   ────────────────────────────────────────────── */
 const isUploadedMedia = (val: any): boolean =>
-  typeof val === 'string' && val.length > 0 && (val.startsWith('data:') || val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/'));
+  typeof val === 'string' &&
+  val.length > 0 &&
+  (val.startsWith('data:') || val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/'));
+
 const FONT_OPTIONS = [
-  // Modern Clean
-  { label: 'Outfit (Default)', value: 'Outfit' },
-  { label: 'Inter', value: 'Inter' },
+  { label: 'Gilroy (Default)', value: 'Gilroy' },
   { label: 'Plus Jakarta Sans', value: 'Plus Jakarta Sans' },
   { label: 'DM Sans', value: 'DM Sans' },
   { label: 'Poppins', value: 'Poppins' },
   { label: 'Montserrat', value: 'Montserrat' },
-  { label: 'Raleway', value: 'Raleway' },
-  // Elegant Serif
   { label: 'Playfair Display', value: 'Playfair Display' },
   { label: 'Cormorant Garamond', value: 'Cormorant Garamond' },
   { label: 'Lora', value: 'Lora' },
-  { label: 'Libre Baskerville', value: 'Libre Baskerville' },
-  { label: 'EB Garamond', value: 'EB Garamond' },
   { label: 'Cinzel', value: 'Cinzel' },
-  // Script & Romantic
   { label: 'Great Vibes', value: 'Great Vibes' },
   { label: 'Dancing Script', value: 'Dancing Script' },
   { label: 'Pacifico', value: 'Pacifico' },
   { label: 'Sacramento', value: 'Sacramento' },
-  { label: 'Satisfy', value: 'Satisfy' },
   { label: 'Caveat', value: 'Caveat' },
   { label: 'Allura', value: 'Allura' },
-  // Fun & Display
   { label: 'Bebas Neue', value: 'Bebas Neue' },
-  { label: 'Righteous', value: 'Righteous' },
   { label: 'Comfortaa', value: 'Comfortaa' },
-  { label: 'Indie Flower', value: 'Indie Flower' },
-  { label: 'Permanent Marker', value: 'Permanent Marker' },
 ];
 
 function FontDropdown({ value, onChange, label }: { value: string; onChange: (v: string) => void; label?: string }) {
@@ -188,12 +214,9 @@ function FontDropdown({ value, onChange, label }: { value: string; onChange: (v:
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
 
-  // Load font for preview
   useEffect(() => {
-    const toLoad = FONT_OPTIONS.map(f => f.value).filter(
-      f => f !== 'Outfit' && f !== 'Inter'
-    );
-    const params = toLoad.map(f => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400`).join('&');
+    const toLoad = FONT_OPTIONS.map((f) => f.value).filter((f) => f !== 'Gilroy');
+    const params = toLoad.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400`).join('&');
     const id = 'akuila-fontdropdown-preview';
     if (!document.getElementById(id)) {
       const link = document.createElement('link');
@@ -204,49 +227,68 @@ function FontDropdown({ value, onChange, label }: { value: string; onChange: (v:
     }
   }, []);
 
-  const current = FONT_OPTIONS.find(f => f.value === value) ?? FONT_OPTIONS[0];
+  const current = FONT_OPTIONS.find((f) => f.value === value) ?? FONT_OPTIONS[0];
 
   return (
-    <div style={{ marginBottom: label ? '1.5rem' : '0', position: 'relative' }} ref={ref}>
+    <div style={{ marginBottom: label ? '1.25rem' : '0', position: 'relative' }} ref={ref}>
       {label && <label className={styles.label}>{label}</label>}
-      {/* Trigger */}
       <button
         type="button"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => setOpen((o) => !o)}
         style={{
-          width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          background: '#ffffff', border: '1.5px solid #e5e7eb',
-          borderRadius: 10, padding: '0.7rem 1rem', color: '#111827', cursor: 'pointer',
-          fontFamily: `'${current.value}', sans-serif`, fontSize: '1rem',
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          background: 'var(--bg-input)',
+          border: '1px solid var(--border-strong)',
+          borderRadius: 'var(--radius-sm)',
+          padding: '0.55rem 0.85rem',
+          color: 'var(--text-primary)',
+          fontFamily: `'${current.value}', var(--font-primary)`,
+          fontSize: '0.9rem',
         }}
       >
-        <span>{current.label}</span>
-        <span style={{ opacity: 0.5, fontSize: '0.75rem', marginLeft: '0.5rem' }}>{open ? '▲' : '▼'}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{current.label}</span>
+        {open ? <ChevronUp size={15} strokeWidth={1.75} /> : <ChevronDown size={15} strokeWidth={1.75} />}
       </button>
 
-      {/* Dropdown list */}
       {open && (
-        <div style={{
-          position: 'absolute', top: '110%', left: 0, right: 0, zIndex: 9999,
-          background: '#ffffff', border: '1.5px solid #e5e7eb',
-          borderRadius: 12, overflow: 'hidden auto', maxHeight: 300,
-          boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-        }} className="font-dropdown-list">
-          {FONT_OPTIONS.map(opt => (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 4px)',
+            left: 0,
+            right: 0,
+            zIndex: 999,
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-strong)',
+            borderRadius: 'var(--radius-sm)',
+            overflowY: 'auto',
+            maxHeight: 260,
+            boxShadow: 'var(--shadow-md)',
+          }}
+        >
+          {FONT_OPTIONS.map((opt) => (
             <button
               key={opt.value}
               type="button"
-              onClick={() => { onChange(opt.value); setOpen(false); }}
-              style={{
-                width: '100%', display: 'block', padding: '0.65rem 1rem',
-                background: opt.value === value ? 'rgba(79,70,229,0.08)' : 'transparent',
-                border: 'none', borderBottom: '1px solid #f3f4f6',
-                color: opt.value === value ? 'var(--primary)' : '#374151',
-                cursor: 'pointer', textAlign: 'left',
-                fontFamily: `'${opt.value}', sans-serif`, fontSize: '1rem',
+              onClick={() => {
+                onChange(opt.value);
+                setOpen(false);
               }}
-              onMouseEnter={e => (e.currentTarget.style.background = 'rgba(79,70,229,0.06)')}
-              onMouseLeave={e => (e.currentTarget.style.background = opt.value === value ? 'rgba(79,70,229,0.08)' : 'transparent')}
+              style={{
+                width: '100%',
+                display: 'block',
+                padding: '0.55rem 0.85rem',
+                background: opt.value === value ? 'var(--primary-soft)' : 'transparent',
+                border: 'none',
+                borderBottom: '1px solid var(--divider)',
+                color: opt.value === value ? 'var(--primary)' : 'var(--text-primary)',
+                textAlign: 'left',
+                fontFamily: `'${opt.value}', var(--font-primary)`,
+                fontSize: '0.9rem',
+              }}
             >
               {opt.label}
             </button>
@@ -257,88 +299,126 @@ function FontDropdown({ value, onChange, label }: { value: string; onChange: (v:
   );
 }
 
-/* ──────────────────────────────────────────────
-   Slug validator
-   ────────────────────────────────────────────── */
-function SlugInput({ value, onChange, userId }: { value: string; onChange: (v: string) => void; userId: string }) {
+function SlugInput({
+  value,
+  onChange,
+  userId,
+  editingSiteId,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  userId: string;
+  editingSiteId: string | null;
+}) {
   const [status, setStatus] = useState<'idle' | 'ok' | 'taken' | 'invalid'>('idle');
+  const displayHost = getDisplayHost();
 
   useEffect(() => {
     let mounted = true;
-    const checkSlug = async () => {
-      const v = value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
-      if (v !== value) { onChange(v); return; }
-      if (!v) { setStatus('idle'); return; }
-      if (v.length < 3) { setStatus('invalid'); return; }
+    const v = value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+    if (v !== value) {
+      onChange(v);
+      return;
+    }
+    if (!v) {
+      setStatus('idle');
+      return;
+    }
+    if (v.length < 3) {
+      setStatus('invalid');
+      return;
+    }
+
+    const timer = setTimeout(async () => {
       let existing = storage.getSiteBySlug(v);
       if (!existing && storage.isCloud()) {
         existing = await storage.syncSiteBySlugFromCloud(v);
       }
       if (!mounted) return;
-      if (existing && existing.userId !== userId) setStatus('taken');
-      else setStatus('ok');
-    };
-    checkSlug();
-    return () => { mounted = false; };
-  }, [value, userId, onChange]);
+      if (existing && existing.userId !== userId && existing.id !== editingSiteId) {
+        setStatus('taken');
+      } else {
+        setStatus('ok');
+      }
+    }, 350);
 
-  const colors: Record<string, string> = { idle: '#666', ok: '#4ade80', taken: '#f87171', invalid: '#fbbf24' };
-  const msgs: Record<string, string> = { idle: '', ok: '✓ Tersedia', taken: '✗ Sudah digunakan', invalid: '⚠ Min. 3 karakter, hanya huruf/angka/strip' };
+    return () => {
+      mounted = false;
+      clearTimeout(timer);
+    };
+  }, [value, userId, editingSiteId, onChange]);
+
+  const statusText: Record<string, { text: string; color: string }> = {
+    idle: { text: '', color: 'var(--text-muted)' },
+    ok: { text: 'Tautan tersedia', color: 'var(--success)' },
+    taken: { text: 'Tautan sudah dipakai pengguna lain', color: 'var(--error)' },
+    invalid: { text: 'Minimal 3 karakter (huruf kecil, angka, atau strip)', color: 'var(--warning)' },
+  };
 
   return (
-    <div style={{ marginBottom: '1.5rem' }}>
-      <label className={styles.label}>🔗 URL Website Anda <span style={{ color: '#f87171' }}>*</span></label>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#ffffff', border: `1.5px solid ${status === 'ok' ? '#10b981' : status === 'taken' ? '#ef4444' : '#e5e7eb'}`, borderRadius: 10, padding: '0.6rem 1rem', transition: 'border-color 0.2s' }}>
-        <span style={{ color: '#9ca3af', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>akuila.site/s/</span>
+    <div className={styles.fieldBlock}>
+      <label className={styles.label} htmlFor="custom-slug-input">
+        URL Hadiah Anda <span className={styles.requiredMark}>*</span>
+      </label>
+      <div
+        className={`${styles.slugBox} ${
+          status === 'ok' ? styles.slugBoxOk : status === 'taken' ? styles.slugBoxTaken : ''
+        }`}
+      >
+        <span className={styles.slugPrefix}>{displayHost}/s/</span>
         <input
+          id="custom-slug-input"
           type="text"
+          className={styles.slugInput}
           value={value}
-          onChange={e => onChange(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-          placeholder="nama-link-anda"
-          style={{ flex: 1, background: 'none', border: 'none', color: '#111827', outline: 'none', fontSize: '0.95rem', fontFamily: 'Outfit, sans-serif' }}
+          onChange={(e) => onChange(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+          placeholder="nama-tautan-anda"
           maxLength={40}
         />
       </div>
-      {msgs[status] && <p style={{ margin: '0.3rem 0 0', fontSize: '0.75rem', color: colors[status] }}>{msgs[status]}</p>}
+      {statusText[status].text && (
+        <p style={{ margin: '0.35rem 0 0', fontSize: 'var(--text-tag)', color: statusText[status].color, fontWeight: 600 }}>
+          {statusText[status].text}
+        </p>
+      )}
     </div>
   );
 }
 
-/* ──────────────────────────────────────────────
-   Main Page
-   ────────────────────────────────────────────── */
-export default function CustomizePage() {
+function CustomizeInner() {
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
   const templateId = params.templateId as string;
+  const editSiteId = searchParams.get('siteId');
   const { user, loading, language } = useAuth();
 
   const template = getTemplateById(templateId);
   const fields: TemplateField[] = template?.fields ?? [];
 
+  const [existingSiteRecord, setExistingSiteRecord] = useState<Site | null>(null);
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [fieldFonts, setFieldFonts] = useState<Record<string, string>>({});
   const [slug, setSlug] = useState('');
   const [qrShape, setQrShape] = useState<QrShapeId>('rounded');
-  const [qrFg, setQrFg] = useState('#000000');
-  const [qrBg, setQrBg] = useState('#ffffff');
+  const [qrFg, setQrFg] = useState('#141416');
+  const [qrBg, setQrBg] = useState('#FFFFFF');
   const [previewDevice, setPreviewDevice] = useState<'mobile' | 'desktop'>('mobile');
+  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingField, setUploadingField] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState<'content' | 'design' | 'link'>('content');
 
-  // ── Dynamic Google Fonts loader ──
-  // Collects all fonts in use (global + per-field) and injects a single <link> tag
+  // Dynamic Google Fonts loader for user-selected typography
   useEffect(() => {
     const fontsInUse = new Set<string>();
-    const globalFont = formData.fontFamily ?? 'Outfit';
+    const globalFont = formData.fontFamily ?? 'Gilroy';
     fontsInUse.add(globalFont);
-    Object.values(fieldFonts).forEach(f => fontsInUse.add(f));
+    Object.values(fieldFonts).forEach((f) => fontsInUse.add(f));
 
-    // Build Google Fonts URL
     const familyParams = Array.from(fontsInUse)
-      .filter(f => f !== 'serif' && f !== 'sans-serif' && f !== 'monospace' && f !== 'Google Sans Flex' && f !== 'Gilroy' && f !== 'Outfit' && f !== 'Inter')
-      .map(f => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:ital,wght@0,300;0,400;0,600;0,700;1,400`)
+      .filter((f) => !['serif', 'sans-serif', 'monospace', 'Gilroy', 'Outfit'].includes(f))
+      .map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:ital,wght@0,300;0,400;0,600;0,700;1,400`)
       .join('&');
 
     if (!familyParams) return;
@@ -354,495 +434,669 @@ export default function CustomizePage() {
     link.href = `https://fonts.googleapis.com/css2?${familyParams}&display=swap`;
   }, [formData.fontFamily, fieldFonts]);
 
-  // Init form
-  useEffect(() => {
-    const initial: Record<string, any> = { colorScheme: 0, fontFamily: 'Google Sans Flex' };
-    fields.forEach(f => { initial[f.id] = f.type === 'date' ? '' : ''; });
-    try {
-      const raw = localStorage.getItem(`draft_${templateId}`);
-      if (raw) {
-        const saved = JSON.parse(raw);
-        // Cegah foto lama atau draft akun lain lengket!
-        if (saved.userId && user && saved.userId !== user.id) {
-          localStorage.removeItem(`draft_${templateId}`);
-          sessionStorage.removeItem(`media_${templateId}`);
-        } else {
-          Object.keys(saved).forEach(k => {
-            if (saved[k] === '__base64_photo__' || saved[k] === '__base64_audio__') delete saved[k];
-          });
-          Object.assign(initial, saved);
-          if (saved.slug) setSlug(saved.slug);
-          if (saved.qrShape) setQrShape(saved.qrShape as QrShapeId);
-          if (saved.qrFg) setQrFg(saved.qrFg);
-          if (saved.qrBg) setQrBg(saved.qrBg);
-          if (saved.fieldFonts) setFieldFonts(saved.fieldFonts);
-        }
-      }
-    } catch { }
-    setFormData(initial);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [templateId, user?.id]);
-
   // Auth guard
   useEffect(() => {
-    if (!loading && !user) router.push('/auth/login');
-  }, [user, loading, router]);
+    if (!loading && !user) {
+      const target = editSiteId ? `/customize/${templateId}?siteId=${editSiteId}` : `/customize/${templateId}`;
+      router.push(`/auth/login?next=${encodeURIComponent(target)}`);
+    }
+  }, [user, loading, router, templateId, editSiteId]);
 
-  // Auto-save draft
+  // Initialize form from existing site (edit mode) or localStorage draft
   useEffect(() => {
-    if (Object.keys(formData).length === 0) return;
+    if (!user) return;
+    let active = true;
+
+    const initForm = async () => {
+      const initial: Record<string, any> = { colorScheme: 0, fontFamily: 'Gilroy' };
+      fields.forEach((f) => {
+        initial[f.id] = '';
+      });
+
+      if (editSiteId) {
+        let found = storage.getSiteById(editSiteId);
+        if (!found && storage.isCloud()) {
+          found = await storage.syncSiteByIdFromCloud(editSiteId);
+        }
+        if (active && found && found.userId === user.id) {
+          setExistingSiteRecord(found);
+          const custom = (found.customization || {}) as Record<string, any>;
+          const matchedSchemeIdx = template?.colorSchemes.findIndex(
+            (s) => s.primary.toLowerCase() === found!.colorScheme?.primary?.toLowerCase()
+          );
+          Object.assign(initial, custom, {
+            colorScheme: matchedSchemeIdx !== undefined && matchedSchemeIdx >= 0 ? matchedSchemeIdx : 0,
+            fontFamily: found.font || 'Gilroy',
+          });
+          setFormData(initial);
+          setSlug(found.slug);
+          setFieldFonts((custom.fieldFonts as Record<string, string>) || {});
+          if (found.qrConfig?.shape && QR_SHAPES.some((s) => s.id === found!.qrConfig.shape)) {
+            setQrShape(found.qrConfig.shape as QrShapeId);
+          }
+          if (found.qrConfig?.foreground) setQrFg(found.qrConfig.foreground);
+          if (found.qrConfig?.background) setQrBg(found.qrConfig.background);
+          return;
+        }
+      }
+
+      try {
+        const raw = localStorage.getItem(`draft_${templateId}`);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved.userId && saved.userId !== user.id) {
+            localStorage.removeItem(`draft_${templateId}`);
+            sessionStorage.removeItem(`media_${templateId}`);
+          } else {
+            Object.keys(saved).forEach((k) => {
+              if (saved[k] === '__base64_photo__' || saved[k] === '__base64_audio__') delete saved[k];
+            });
+            Object.assign(initial, saved);
+            if (saved.slug) setSlug(saved.slug);
+            if (saved.qrShape) setQrShape(saved.qrShape as QrShapeId);
+            if (saved.qrFg) setQrFg(saved.qrFg);
+            if (saved.qrBg) setQrBg(saved.qrBg);
+            if (saved.fieldFonts) setFieldFonts(saved.fieldFonts);
+          }
+        }
+      } catch {}
+
+      if (active) setFormData(initial);
+    };
+
+    initForm();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templateId, editSiteId, user?.id]);
+
+  // Auto-save local draft (only for new drafts, never overwrites draft when editing existing site)
+  useEffect(() => {
+    if (editSiteId || Object.keys(formData).length === 0) return;
     const timer = setTimeout(() => {
       const toSave: Record<string, any> = { ...formData, slug, qrShape, qrFg, qrBg, fieldFonts, userId: user?.id };
-      if (String(toSave.couple_photo ?? '').startsWith('data:')) toSave.couple_photo = '__base64_photo__';
-      if (String(toSave.photo ?? '').startsWith('data:')) toSave.photo = '__base64_photo__';
-      if (String(toSave.song ?? '').startsWith('data:')) toSave.song = '__base64_audio__';
-      if (String(toSave.audio ?? '').startsWith('data:')) toSave.audio = '__base64_audio__';
-      try { localStorage.setItem(`draft_${templateId}`, JSON.stringify(toSave)); } catch { }
+      for (const f of storage.MEDIA_FIELDS) {
+        if (String(toSave[f] ?? '').startsWith('data:')) {
+          toSave[f] = f === 'song' || f === 'audio' ? '__base64_audio__' : '__base64_photo__';
+        }
+      }
+      try {
+        localStorage.setItem(`draft_${templateId}`, JSON.stringify(toSave));
+      } catch {}
     }, 800);
     return () => clearTimeout(timer);
-  }, [formData, slug, qrShape, qrFg, qrBg, fieldFonts, templateId, user?.id]);
+  }, [formData, slug, qrShape, qrFg, qrBg, fieldFonts, templateId, editSiteId, user?.id]);
 
-  const mockSite = useMemo(() => buildMockSite(templateId, formData, fieldFonts), [templateId, formData, fieldFonts]);
-
-  const t = (id: string, en: string) => language === 'id' ? id : en;
-
-  const handleChange = (fieldId: string, value: any) =>
-    setFormData(prev => ({ ...prev, [fieldId]: value }));
-
-  const handleFile = useCallback(async (fieldId: string, file: File | null) => {
-    if (!file) return;
-    if (file.size > 8 * 1024 * 1024) { alert(t('File terlalu besar (maks 8MB)', 'File too large (max 8MB)')); return; }
-    
-    if (isSupabaseConfigured && user) {
-      setUploadingField(fieldId);
-      try {
-        const fileExt = file.name.split('.').pop() || 'jpg';
-        const fileName = `${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
-        const filePath = `${user.id}/${fileName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('site-media')
-          .upload(filePath, file, { cacheControl: '3600', upsert: false });
-
-        if (!uploadError) {
-          const { data } = supabase.storage.from('site-media').getPublicUrl(filePath);
-          handleChange(fieldId, data.publicUrl);
-          setUploadingField(null);
-          return;
-        } else {
-          console.warn('⚠️ Supabase Storage upload gagal, mencoba fallback base64:', uploadError.message);
-        }
-      } catch (err) {
-        console.warn('⚠️ Supabase Storage error:', err);
-      }
-      setUploadingField(null);
-    }
-
-    const reader = new FileReader();
-    reader.onload = e => handleChange(fieldId, e.target?.result);
-    reader.readAsDataURL(file);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language, user]);
-
-  const setFieldFont = (fieldId: string, font: string) =>
-    setFieldFonts(prev => ({ ...prev, [fieldId]: font }));
-
-  if (loading || !user) return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0d0d12' }}>
-      <div style={{ width: 48, height: 48, border: '3px solid #a855f7', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-    </div>
+  const mockSite = useMemo(
+    () => buildMockSite(templateId, formData, fieldFonts),
+    [templateId, formData, fieldFonts]
   );
 
-  const handleSaveAndPreview = async () => {
-    if (!slug || slug.length < 3) { alert('Isi nama link terlebih dahulu (min. 3 karakter)'); setActiveSection('link'); return; }
-    let existingSite = storage.getSiteBySlug(slug);
-    if (!existingSite && storage.isCloud()) {
-      existingSite = await storage.syncSiteBySlugFromCloud(slug);
+  const tr = (id: string, en: string) => (language === 'id' ? id : en);
+
+  const handleChange = (fieldId: string, value: any) =>
+    setFormData((prev) => ({ ...prev, [fieldId]: value }));
+
+  const handleFile = useCallback(
+    async (fieldId: string, rawFile: File | null) => {
+      if (!rawFile) return;
+      if (rawFile.size > 10 * 1024 * 1024) {
+        alert(tr('Ukuran file maksimal 10MB.', 'Maximum file size is 10MB.'));
+        return;
+      }
+
+      setUploadingField(fieldId);
+      const file = rawFile.type.startsWith('image/')
+        ? await compressImageFile(rawFile, 1400, 0.82)
+        : rawFile;
+
+      if (isSupabaseConfigured && user) {
+        try {
+          const fileExt = file.name.split('.').pop() || 'jpg';
+          const fileName = `${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
+          const filePath = `${user.id}/${fileName}`;
+
+          const { error: uploadError } = await supabase.storage
+            .from('site-media')
+            .upload(filePath, file, { cacheControl: '3600', upsert: false });
+
+          if (!uploadError) {
+            const { data } = supabase.storage.from('site-media').getPublicUrl(filePath);
+            handleChange(fieldId, data.publicUrl);
+            setUploadingField(null);
+            return;
+          }
+          console.warn('[Storage] Supabase upload fallback to local base64:', uploadError.message);
+        } catch (err) {
+          console.warn('[Storage] Supabase upload error:', err);
+        }
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        handleChange(fieldId, e.target?.result);
+        setUploadingField(null);
+      };
+      reader.onerror = () => setUploadingField(null);
+      reader.readAsDataURL(file);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [language, user]
+  );
+
+  const setFieldFont = (fieldId: string, font: string) =>
+    setFieldFonts((prev) => ({ ...prev, [fieldId]: font }));
+
+  if (loading || !user) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-dark)' }}>
+        <div style={{ width: 40, height: 40, border: '3px solid var(--border)', borderTopColor: 'var(--primary)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+      </div>
+    );
+  }
+
+  if (!template) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1rem', padding: '2rem', background: 'var(--bg-dark)', textAlign: 'center' }}>
+        <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.85rem', fontWeight: 500, color: 'var(--text-primary)' }}>
+          {tr('Template tidak ditemukan', 'Template not found')}
+        </h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-body-sm)', maxWidth: 420 }}>
+          {tr('Template yang Anda cari tidak tersedia. Pilih template aktif dari katalog kami.', 'The requested template is unavailable. Choose an active template from our catalog.')}
+        </p>
+        <button
+          type="button"
+          onClick={() => router.push('/catalog')}
+          className="btn btn-primary"
+        >
+          {tr('Kembali ke Katalog', 'Back to Catalog')}
+        </button>
+      </div>
+    );
+  }
+
+  const handleSave = async () => {
+    if (!slug || slug.length < 3) {
+      alert(tr('Isi nama tautan terlebih dahulu (minimal 3 karakter).', 'Please enter a URL slug first (minimum 3 characters).'));
+      setActiveSection('link');
+      return;
     }
-    if (existingSite && existingSite.userId !== user.id) { alert('Nama link sudah digunakan'); setActiveSection('link'); return; }
+
+    let existingBySlug = storage.getSiteBySlug(slug);
+    if (!existingBySlug && storage.isCloud()) {
+      existingBySlug = await storage.syncSiteBySlugFromCloud(slug);
+    }
+
+    if (
+      existingBySlug &&
+      existingBySlug.userId !== user.id &&
+      existingBySlug.id !== existingSiteRecord?.id
+    ) {
+      alert(tr('Nama tautan sudah digunakan orang lain.', 'This URL slug is already taken.'));
+      setActiveSection('link');
+      return;
+    }
 
     setSaving(true);
 
-    // Build clean customization (no raw base64 in localStorage)
-    const cleanData: Record<string, any> = { ...formData, fieldFonts };
-    // All known base64 fields (photos + audio)
-    const base64Fields = [
-      'couple_photo', 'photo', 'song', 'audio',
-      // SakuraGift fields
-      'memory_photo_1', 'memory_photo_2', 'memory_photo_3',
-      'memory_photo_4', 'memory_photo_5', 'memory_photo_6',
-      'memory_photo_7', 'memory_photo_8',
-      'slide_1_photo', 'slide_2_photo', 'slide_3_photo',
-      'bucket_flower',
-      'menu_icon_1', 'menu_icon_2', 'menu_icon_3', 'menu_icon_4',
-    ];
-
-    // Save media to sessionStorage BEFORE stripping (sessionStorage is per-tab, no accumulation)
-    const mediaData: Record<string, string> = {};
-    for (const f of base64Fields) {
-      if (String(cleanData[f] ?? '').startsWith('data:')) {
-        mediaData[f] = cleanData[f] as string;
-      }
-    }
-    try {
-      sessionStorage.setItem(`media_${templateId}`, JSON.stringify(mediaData));
-    } catch (e) {
-      console.warn('sessionStorage media save failed:', e);
-    }
-
-    // Strip base64 from localStorage draft
-    for (const f of base64Fields) {
-      if (String(cleanData[f] ?? '').startsWith('data:')) delete cleanData[f];
-    }
-
-    // Re-merge media back into customization for the live site object
-    const customizationWithMedia = { ...cleanData, ...mediaData };
-
-
+    const customizationPayload: Record<string, any> = { ...formData, fieldFonts };
     const schemeIdx = typeof formData.colorScheme === 'number' ? formData.colorScheme : 0;
     const scheme = template?.colorSchemes[schemeIdx] ?? {
-      primary: '#D4AF37', secondary: '#8B6914', accent: '#FFE066', background: '#0A0806', text: '#F5EDD6',
+      primary: '#E8547A',
+      secondary: '#F4A0B5',
+      accent: '#FFD6E7',
+      background: '#1A0A0F',
+      text: '#FFE8F0',
     };
 
-    // Check if site already exists for this user+slug
-    const existingOwn = existingSite?.userId === user.id ? existingSite : null;
+    const ownedTarget =
+      existingSiteRecord ?? (existingBySlug?.userId === user.id ? existingBySlug : null);
+    const siteId = ownedTarget?.id ?? storage.generateId();
+    const isAlreadyPublished = ownedTarget?.status === 'published';
 
-    const siteId = existingOwn?.id ?? storage.generateId();
-    const newSite: Site = {
+    const nextSite: Site = {
       id: siteId,
       userId: user.id,
       templateId,
       slug,
-      customization: customizationWithMedia,
+      customization: customizationPayload,
       colorScheme: scheme,
-      font: formData.fontFamily ?? 'Outfit',
+      font: formData.fontFamily ?? 'Gilroy',
       qrConfig: { shape: qrShape, foreground: qrFg, background: qrBg, cornerColor: qrFg },
-      status: 'draft',
-      views: existingOwn?.views ?? 0,
-      createdAt: existingOwn?.createdAt ?? new Date().toISOString(),
+      status: isAlreadyPublished ? 'published' : ownedTarget?.status ?? 'draft',
+      views: ownedTarget?.views ?? 0,
+      createdAt: ownedTarget?.createdAt ?? new Date().toISOString(),
+      publishedAt: ownedTarget?.publishedAt,
     };
 
     try {
-      if (existingOwn) storage.updateSite(newSite);
-      else storage.saveSite(newSite);
-      localStorage.removeItem(`draft_${templateId}`);
-      sessionStorage.removeItem(`media_${templateId}`);
-      router.push(`/preview/${siteId}`);
+      if (ownedTarget) storage.updateSite(nextSite);
+      else storage.saveSite(nextSite);
+
+      if (!editSiteId) {
+        localStorage.removeItem(`draft_${templateId}`);
+        sessionStorage.removeItem(`media_${templateId}`);
+      }
+
+      if (isAlreadyPublished) {
+        router.push('/dashboard');
+      } else {
+        router.push(`/preview/${siteId}`);
+      }
     } catch {
-      alert('Gagal menyimpan. Coba lagi.');
+      alert(tr('Gagal menyimpan perubahan. Silakan coba lagi.', 'Failed to save changes. Please try again.'));
       setSaving(false);
     }
   };
 
   const colorSchemes = template?.colorSchemes ?? [];
   const isMobile = previewDevice === 'mobile';
+  const displayHost = getDisplayHost();
 
-  /* ── Field renderer with per-field font ── */
   const renderField = (field: TemplateField) => {
     const val = formData[field.id] ?? '';
     const label = language === 'id' ? field.label.id : field.label.en;
     const ph = field.placeholder ? (language === 'id' ? field.placeholder.id : field.placeholder.en) : '';
-    const font = fieldFonts[field.id] ?? (formData.fontFamily ?? 'Outfit');
+    const font = fieldFonts[field.id] ?? (formData.fontFamily ?? 'Gilroy');
+    const isUploading = uploadingField === field.id;
 
-    if (field.type === 'photo') return (
-      <div key={field.id} style={{ marginBottom: '1.5rem' }}>
-        <label className={styles.label}>{label}</label>
-        <label style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'rgba(255,255,255,0.04)', border: '2px dashed rgba(255,255,255,0.12)', borderRadius: 12, padding: '1rem', cursor: 'pointer', transition: 'border-color 0.2s' }}
-          onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(168,85,247,0.5)')}
-          onMouseLeave={e => (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.12)')}
-        >
-          <input type="file" accept="image/*" hidden onChange={e => handleFile(field.id, e.target.files?.[0] ?? null)} />
-          {val && isUploadedMedia(val) ? (
-            <>
-              <img src={val} alt="" style={{ width: 72, height: 72, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} />
-              <div>
-                <p style={{ color: '#4ade80', fontWeight: 600, fontSize: '0.85rem', margin: 0 }}>✓ Foto terupload</p>
-                <p style={{ color: '#666', fontSize: '0.75rem', margin: '0.25rem 0 0' }}>Klik untuk ganti foto</p>
-              </div>
-            </>
-          ) : (
-            <>
-              <div style={{ width: 72, height: 72, borderRadius: 10, background: 'rgba(168,85,247,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#a855f7" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-              </div>
-              <div>
-                <p style={{ color: 'rgba(255,255,255,0.6)', fontWeight: 600, fontSize: '0.85rem', margin: 0 }}>Upload Foto</p>
-                <p style={{ color: '#666', fontSize: '0.75rem', margin: '0.25rem 0 0' }}>JPG, PNG, WebP • Maks 8MB</p>
-              </div>
-            </>
-          )}
-        </label>
-      </div>
-    );
-
-    if (field.type === 'audio') return (
-      <div key={field.id} style={{ marginBottom: '1.5rem' }}>
-        <label className={styles.label}>{label}</label>
-        <label style={{ display: 'flex', alignItems: 'center', gap: '1rem', background: 'rgba(255,255,255,0.04)', border: '2px dashed rgba(255,255,255,0.12)', borderRadius: 12, padding: '1rem', cursor: 'pointer', transition: 'border-color 0.2s' }}
-          onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(168,85,247,0.5)')}
-          onMouseLeave={e => (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.12)')}
-        >
-          <input type="file" accept="audio/*" hidden onChange={e => handleFile(field.id, e.target.files?.[0] ?? null)} />
-          <div style={{ width: 72, height: 72, borderRadius: 10, background: val && isUploadedMedia(val) ? 'rgba(74,222,128,0.1)' : 'rgba(168,85,247,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: '2rem' }}>
-            🎵
-          </div>
-          <div style={{ flex: 1 }}>
+    if (field.type === 'photo') {
+      return (
+        <div key={field.id} className={styles.fieldBlock}>
+          <label className={styles.label}>{label}</label>
+          <label className={styles.uploadDrop}>
+            <input type="file" accept="image/*" hidden onChange={(e) => handleFile(field.id, e.target.files?.[0] ?? null)} />
             {val && isUploadedMedia(val) ? (
               <>
-                <p style={{ color: '#4ade80', fontWeight: 600, fontSize: '0.85rem', margin: '0 0 0.5rem' }}>✓ Lagu terupload</p>
-                <audio controls src={val} style={{ width: '100%', height: 32 }} />
+                <img src={val} alt={label} className={styles.uploadThumb} />
+                <div>
+                  <p className={styles.uploadSuccess}>
+                    {isUploading ? tr('Mengompresi & mengunggah...', 'Compressing & uploading...') : tr('Foto siap digunakan', 'Photo ready')}
+                  </p>
+                  <p className={styles.uploadMeta}>{tr('Klik untuk mengganti foto', 'Click to replace photo')}</p>
+                </div>
               </>
             ) : (
               <>
-                <p style={{ color: 'rgba(255,255,255,0.6)', fontWeight: 600, fontSize: '0.85rem', margin: 0 }}>Upload Lagu Latar</p>
-                <p style={{ color: '#666', fontSize: '0.75rem', margin: '0.25rem 0 0' }}>MP3, M4A, WAV • Klik untuk upload</p>
+                <div className={styles.uploadPlaceholder}>
+                  <ImageIcon size={22} strokeWidth={1.75} />
+                </div>
+                <div>
+                  <p className={styles.uploadTitle}>
+                    {isUploading ? tr('Mengompresi & mengunggah...', 'Compressing & uploading...') : tr('Unggah Foto', 'Upload Photo')}
+                  </p>
+                  <p className={styles.uploadMeta}>JPG, PNG, WebP (kompresi otomatis)</p>
+                </div>
               </>
             )}
-          </div>
-        </label>
-      </div>
-    );
-
-    if (field.type === 'textarea') return (
-      <div key={field.id} style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-          <label className={styles.label} style={{ margin: 0 }}>{label}</label>
-          <div style={{ width: '160px' }}>
-            <FontDropdown
-              value={fieldFonts[field.id] ?? String(formData.fontFamily ?? 'Outfit')}
-              onChange={v => setFieldFont(field.id, v)}
-            />
-          </div>
+          </label>
         </div>
-        <textarea className={styles.textarea} value={val} placeholder={ph}
-          onChange={e => handleChange(field.id, e.target.value)}
-          maxLength={field.maxLength ?? 500} rows={4}
-          style={{ fontFamily: `'${font}', sans-serif` }} />
-        <span className={styles.charCount}>{String(val).length}/{field.maxLength ?? 500}</span>
-      </div>
-    );
+      );
+    }
 
-    // text / date / color
+    if (field.type === 'audio') {
+      return (
+        <div key={field.id} className={styles.fieldBlock}>
+          <label className={styles.label}>{label}</label>
+          <label className={styles.uploadDrop}>
+            <input type="file" accept="audio/*" hidden onChange={(e) => handleFile(field.id, e.target.files?.[0] ?? null)} />
+            <div className={styles.uploadPlaceholder}>
+              <Music size={22} strokeWidth={1.75} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {val && isUploadedMedia(val) ? (
+                <>
+                  <p className={styles.uploadSuccess}>
+                    {isUploading ? tr('Mengunggah lagu...', 'Uploading audio...') : tr('Lagu terunggah', 'Audio uploaded')}
+                  </p>
+                  <audio controls src={val} style={{ width: '100%', height: 30, marginTop: '0.35rem' }} />
+                </>
+              ) : (
+                <>
+                  <p className={styles.uploadTitle}>
+                    {isUploading ? tr('Mengunggah lagu...', 'Uploading audio...') : tr('Unggah Lagu Latar', 'Upload Background Song')}
+                  </p>
+                  <p className={styles.uploadMeta}>MP3, M4A, WAV (maks. 10MB)</p>
+                </>
+              )}
+            </div>
+          </label>
+        </div>
+      );
+    }
+
+    if (field.type === 'textarea') {
+      return (
+        <div key={field.id} className={styles.fieldBlock}>
+          <div className={styles.fieldHeader}>
+            <label className={styles.label} style={{ margin: 0 }}>{label}</label>
+            <div style={{ width: 155 }}>
+              <FontDropdown
+                value={fieldFonts[field.id] ?? String(formData.fontFamily ?? 'Gilroy')}
+                onChange={(v) => setFieldFont(field.id, v)}
+              />
+            </div>
+          </div>
+          <textarea
+            className={styles.textarea}
+            value={val}
+            placeholder={ph}
+            onChange={(e) => handleChange(field.id, e.target.value)}
+            maxLength={field.maxLength ?? 500}
+            rows={3}
+            style={{ fontFamily: `'${font}', var(--font-primary)` }}
+          />
+          <span className={styles.charCount}>
+            {String(val).length}/{field.maxLength ?? 500}
+          </span>
+        </div>
+      );
+    }
+
     return (
-      <div key={field.id} style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+      <div key={field.id} className={styles.fieldBlock}>
+        <div className={styles.fieldHeader}>
           <label className={styles.label} style={{ margin: 0 }}>
-            {label}{field.required && <span style={{ color: '#f87171', marginLeft: 4 }}>*</span>}
+            {label}
+            {field.required && <span className={styles.requiredMark}>*</span>}
           </label>
           {field.type === 'text' && (
-            <div style={{ width: '160px' }}>
+            <div style={{ width: 155 }}>
               <FontDropdown
-                value={fieldFonts[field.id] ?? String(formData.fontFamily ?? 'Outfit')}
-                onChange={v => setFieldFont(field.id, v)}
+                value={fieldFonts[field.id] ?? String(formData.fontFamily ?? 'Gilroy')}
+                onChange={(v) => setFieldFont(field.id, v)}
               />
             </div>
           )}
         </div>
         {field.type === 'color' ? (
-          <input type="color" value={val || '#D4AF37'} onChange={e => handleChange(field.id, e.target.value)}
-            style={{ width: 48, height: 36, border: 'none', background: 'none', cursor: 'pointer', borderRadius: 8 }} />
+          <input
+            type="color"
+            value={val || '#B91C47'}
+            onChange={(e) => handleChange(field.id, e.target.value)}
+            className={styles.colorInput}
+          />
         ) : (
-          <input type={field.type === 'date' ? 'date' : 'text'} className={styles.input}
-            value={val} placeholder={ph}
-            onChange={e => handleChange(field.id, e.target.value)}
+          <input
+            type={field.type === 'date' ? 'date' : 'text'}
+            className={styles.input}
+            value={val}
+            placeholder={ph}
+            onChange={(e) => handleChange(field.id, e.target.value)}
             maxLength={field.maxLength ?? 100}
-            style={{ fontFamily: field.type === 'text' ? `'${font}', sans-serif` : undefined }} />
+            style={{ fontFamily: field.type === 'text' ? `'${font}', var(--font-primary)` : undefined }}
+          />
         )}
       </div>
     );
   };
 
-  /* ── Sections ── */
   const SECTIONS = [
-    { id: 'content', label: '✍️ Konten' },
-    { id: 'design',  label: '🎨 Desain & QR' },
-    { id: 'link',    label: '🔗 Link & Simpan' },
+    { id: 'content', label: tr('Konten', 'Content'), icon: <PenLine size={15} strokeWidth={1.75} /> },
+    { id: 'design', label: tr('Desain & QR', 'Design & QR'), icon: <Palette size={15} strokeWidth={1.75} /> },
+    { id: 'link', label: tr('Tautan & Simpan', 'Link & Save'), icon: <Link2 size={15} strokeWidth={1.75} /> },
   ] as const;
 
   return (
-    <div style={{ display: 'flex', height: '100vh', background: '#f5f6fa', overflow: 'hidden' }}>
-
-      {/* ── LEFT: Form panel ── */}
-      <div style={{ flex: '0 0 420px', display: 'flex', flexDirection: 'column', borderRight: '1px solid #e5e7eb', overflow: 'hidden', background: '#f8f9ff' }}>
-
-        {/* Header */}
-        <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e5e7eb', flexShrink: 0, background: '#ffffff' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-            <button onClick={() => router.push('/catalog')} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', fontSize: '0.85rem', padding: 0, fontWeight: 500 }}>← Katalog</button>
-          </div>
-          <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.1rem', fontWeight: 700, color: '#111827', margin: 0 }}>
-            {t('Edit Template', 'Edit Template')}: {template?.name[language] ?? templateId}
-          </h1>
+    <div className={styles.workspace}>
+      <div className={styles.formColumn}>
+        <div className={styles.panelHeader}>
+          <button
+            type="button"
+            className={styles.backBtn}
+            onClick={() => router.push(editSiteId ? '/dashboard' : '/catalog')}
+          >
+            <ChevronLeft size={15} strokeWidth={1.75} />
+            <span>{editSiteId ? tr('Kembali ke Dasbor', 'Back to Dashboard') : tr('Kembali ke Katalog', 'Back to Catalog')}</span>
+          </button>
+          <h1 className={styles.panelTitle}>{template?.name[language] ?? templateId}</h1>
+          {existingSiteRecord?.status === 'published' && (
+            <span className={styles.editModeTag}>
+              {tr('Mode Revisi Situs Aktif (Gratis)', 'Editing Live Published Site (Free)')}
+            </span>
+          )}
         </div>
 
-        {/* Section tabs */}
-        <div style={{ display: 'flex', borderBottom: '1px solid #e5e7eb', flexShrink: 0, background: '#ffffff' }}>
-          {SECTIONS.map(s => (
-            <button key={s.id} onClick={() => setActiveSection(s.id)}
-              style={{ flex: 1, padding: '0.75rem 0.5rem', border: 'none', background: 'none', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, color: activeSection === s.id ? 'var(--primary)' : '#6b7280', borderBottom: `2px solid ${activeSection === s.id ? 'var(--primary)' : 'transparent'}`, transition: 'all 0.2s' }}>
-              {s.label}
+        <div className={styles.tabsBar}>
+          {SECTIONS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setActiveSection(s.id)}
+              className={`${styles.tabBtn} ${activeSection === s.id ? styles.tabBtnActive : ''}`}
+            >
+              {s.icon}
+              <span>{s.label}</span>
             </button>
           ))}
         </div>
 
-        {/* Scrollable form content */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '1.5rem', scrollbarWidth: 'thin', scrollbarColor: '#c7c8e0 transparent' }}>
-
-          {/* CONTENT SECTION */}
+        <div className={styles.scrollBody}>
           {activeSection === 'content' && (
             <div>
-              {/* Color scheme — at top of content */}
               {colorSchemes.length > 0 && (
-                <div style={{ marginBottom: '1.75rem' }}>
-                  <label className={styles.label}>🎨 Skema Warna</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.6rem' }}>
+                <div className={styles.fieldBlock}>
+                  <label className={styles.label}>{tr('Skema Warna Template', 'Template Color Scheme')}</label>
+                  <div className={styles.schemeGrid}>
                     {colorSchemes.map((s, i) => (
-                      <button key={i} onClick={() => handleChange('colorScheme', i)}
-                        title={`Skema ${i + 1}`}
-                        style={{ height: 48, borderRadius: 10, background: `linear-gradient(135deg, ${s.primary}, ${s.secondary}, ${s.background})`, border: formData.colorScheme === i ? '3px solid #fff' : '3px solid transparent', cursor: 'pointer', transition: 'all 0.2s', boxShadow: formData.colorScheme === i ? `0 0 0 2px ${s.primary}` : 'none', position: 'relative' }}>
-                        {formData.colorScheme === i && <span style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', color: '#fff', fontSize: '1rem', textShadow: '0 0 4px rgba(0,0,0,0.8)' }}>✓</span>}
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => handleChange('colorScheme', i)}
+                        aria-label={`Color scheme ${i + 1}`}
+                        className={`${styles.schemeBtn} ${formData.colorScheme === i ? styles.schemeBtnActive : ''}`}
+                        style={{ background: `linear-gradient(135deg, ${s.primary}, ${s.secondary}, ${s.background})` }}
+                      >
+                        {formData.colorScheme === i && (
+                          <span style={{ color: '#FFFFFF', fontSize: '0.8rem', fontWeight: 700, textShadow: '0 1px 3px rgba(0,0,0,0.8)' }}>
+                            Aktif
+                          </span>
+                        )}
                       </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Global font */}
-              <div style={{ marginBottom: '1.5rem' }}>
+              <div className={styles.fieldBlock}>
                 <FontDropdown
-                  value={String(formData.fontFamily ?? 'Outfit')}
-                  onChange={v => handleChange('fontFamily', v)}
-                  label="🔤 Font Global (default semua field)"
+                  value={String(formData.fontFamily ?? 'Gilroy')}
+                  onChange={(v) => handleChange('fontFamily', v)}
+                  label={tr('Font Global (default semua teks)', 'Global Font (default for all fields)')}
                 />
-                <p style={{ fontSize: '0.72rem', color: '#9ca3af', margin: '0.3rem 0 0' }}>Font ini menjadi default. Setiap field teks bisa diubah fontnya sendiri di sebelah kanan label.</p>
+                <p className={styles.helperText}>
+                  {tr(
+                    'Setiap kolom teks juga bisa diberi gaya huruf tersendiri melalui pilihan di sebelah kanan label.',
+                    'Each individual text field can also override the font using the selector next to its label.'
+                  )}
+                </p>
               </div>
+
               {fields.map(renderField)}
             </div>
           )}
 
-
-          {/* DESIGN SECTION — now only QR */}
           {activeSection === 'design' && (
             <div>
+              <label className={styles.label}>{tr('Bentuk Siluet QR Code', 'QR Code Silhouette Shape')}</label>
+              <div className={styles.qrShapeGrid}>
+                {QR_SHAPES.map((shape) => (
+                  <button
+                    key={shape.id}
+                    type="button"
+                    onClick={() => setQrShape(shape.id)}
+                    className={`${styles.qrShapeBtn} ${qrShape === shape.id ? styles.qrShapeBtnActive : ''}`}
+                  >
+                    <ShapeIcon id={shape.id} />
+                    <span>{shape.label}</span>
+                  </button>
+                ))}
+              </div>
 
-              {/* QR Code editor */}
-              <div>
-                <label className={styles.label} style={{ marginBottom: '1rem', display: 'block' }}>Bentuk QR Code</label>
-
-                {/* QR shape grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.6rem', marginBottom: '1.25rem' }}>
-                  {QR_SHAPES.map(shape => (
-                    <button key={shape.id} onClick={() => setQrShape(shape.id)}
-                      style={{ padding: '0.6rem', borderRadius: 10, border: `2px solid ${qrShape === shape.id ? 'var(--primary)' : '#e5e7eb'}`, background: qrShape === shape.id ? 'rgba(79,70,229,0.08)' : '#ffffff', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.3rem', transition: 'all 0.2s' }}>
-                      <span style={{ fontSize: '1.5rem' }}>{shape.emoji}</span>
-                      <span style={{ fontSize: '0.7rem', color: qrShape === shape.id ? 'var(--primary)' : '#6b7280', fontWeight: 600 }}>{shape.label}</span>
-                    </button>
-                  ))}
+              <div className={styles.qrColorRow}>
+                <div>
+                  <label className={styles.label} htmlFor="qr-fg">{tr('Warna Pola QR', 'QR Foreground')}</label>
+                  <input id="qr-fg" type="color" value={qrFg} onChange={(e) => setQrFg(e.target.value)} className={styles.colorInput} />
                 </div>
-
-                {/* QR colors */}
-                <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.25rem' }}>
-                  <div style={{ flex: 1 }}>
-                    <label style={{ fontSize: '0.75rem', color: '#6b7280', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Warna QR</label>
-                    <input type="color" value={qrFg} onChange={e => setQrFg(e.target.value)} style={{ width: '100%', height: 36, border: 'none', background: 'none', cursor: 'pointer', borderRadius: 8 }} />
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <label style={{ fontSize: '0.75rem', color: '#6b7280', display: 'block', marginBottom: '0.3rem', fontWeight: 600 }}>Background QR</label>
-                    <input type="color" value={qrBg} onChange={e => setQrBg(e.target.value)} style={{ width: '100%', height: 36, border: 'none', background: 'none', cursor: 'pointer', borderRadius: 8 }} />
-                  </div>
+                <div>
+                  <label className={styles.label} htmlFor="qr-bg">{tr('Latar Belakang QR', 'QR Background')}</label>
+                  <input id="qr-bg" type="color" value={qrBg} onChange={(e) => setQrBg(e.target.value)} className={styles.colorInput} />
                 </div>
+              </div>
 
-                {/* QR preview */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', background: '#ffffff', borderRadius: 16, border: '1.5px solid #e5e7eb' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
-                    <QrPreview text={`akuila.site/s/${slug || 'preview'}`} shape={qrShape} fg={qrFg} bg={qrBg} />
-                    <p style={{ fontSize: '0.72rem', color: '#9ca3af', margin: 0 }}>Preview QR Code</p>
-                  </div>
-                </div>
+              <div className={styles.qrPreviewCard}>
+                <QrPreview text={`${displayHost}/s/${slug || 'preview'}`} shape={qrShape} fg={qrFg} bg={qrBg} />
+                <p className={styles.helperText} style={{ margin: 0 }}>
+                  {tr('Pratinjau bentuk QR Code siap cetak (PNG 600px)', 'Printable QR code preview (600px PNG)')}
+                </p>
               </div>
             </div>
           )}
 
-          {/* LINK & SAVE SECTION */}
           {activeSection === 'link' && (
             <div>
-              <p style={{ color: '#6b7280', fontSize: '0.85rem', marginBottom: '1.5rem', lineHeight: 1.6 }}>
-                Tentukan alamat website Anda. Setelah disimpan, link ini akan aktif setelah pembayaran.
+              <p className={styles.helperText} style={{ marginTop: 0, marginBottom: '1.25rem', fontSize: 'var(--text-body-sm)' }}>
+                {existingSiteRecord?.status === 'published'
+                  ? tr(
+                      'Situs ini sudah aktif. Menyimpan perubahan akan langsung memperbarui tautan publik tanpa perlu membayar ulang.',
+                      'This site is already live. Saving updates your public page immediately at no extra cost.'
+                    )
+                  : tr(
+                      'Tentukan alamat tautan unik Anda. Anda dapat meninjau hasilnya terlebih dahulu sebelum membayar.',
+                      'Choose a unique URL slug. You can review the full preview before completing checkout.'
+                    )}
               </p>
-              <SlugInput value={slug} onChange={setSlug} userId={user.id} />
 
-              {/* Summary */}
-              <div style={{ background: '#f8f9ff', border: '1.5px solid rgba(79,70,229,0.12)', borderRadius: 12, padding: '1.25rem', marginBottom: '1.5rem' }}>
-                <p style={{ fontSize: '0.8rem', color: '#6b7280', margin: '0 0 0.75rem', fontWeight: 700, letterSpacing: '0.05em' }}>RINGKASAN</p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  {[
-                    { label: 'Template', value: template?.name[language] ?? templateId },
-                    { label: 'Link', value: slug ? `akuila.site/s/${slug}` : '—' },
-                    { label: 'Harga', value: template ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(template.price) : '—' },
-                    { label: 'QR Shape', value: QR_SHAPES.find(s => s.id === qrShape)?.label ?? qrShape },
-                  ].map(item => (
-                    <div key={item.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
-                      <span style={{ color: '#9ca3af' }}>{item.label}</span>
-                      <span style={{ color: '#111827', fontWeight: 600 }}>{item.value}</span>
-                    </div>
-                  ))}
+              <SlugInput
+                value={slug}
+                onChange={setSlug}
+                userId={user.id}
+                editingSiteId={existingSiteRecord?.id ?? null}
+              />
+
+              <div className={styles.summaryCard}>
+                <p className={styles.summaryHeading}>{tr('Ringkasan Konfigurasi', 'Configuration Summary')}</p>
+                <div className={styles.summaryRow}>
+                  <span className={styles.summaryKey}>{tr('Template', 'Template')}</span>
+                  <span className={styles.summaryVal}>{template?.name[language] ?? templateId}</span>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span className={styles.summaryKey}>{tr('Tautan', 'Link')}</span>
+                  <span className={styles.summaryVal}>{slug ? `${displayHost}/s/${slug}` : '—'}</span>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span className={styles.summaryKey}>{tr('Bentuk QR', 'QR Shape')}</span>
+                  <span className={styles.summaryVal}>{QR_SHAPES.find((s) => s.id === qrShape)?.label ?? qrShape}</span>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span className={styles.summaryKey}>{tr('Biaya', 'Price')}</span>
+                  <span className={styles.summaryVal}>
+                    {existingSiteRecord?.status === 'published'
+                      ? tr('Sudah Lunas (Rp 0)', 'Already Paid (Rp 0)')
+                      : template
+                      ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(template.price)
+                      : '—'}
+                  </span>
                 </div>
               </div>
 
               <button
-                onClick={handleSaveAndPreview}
+                type="button"
+                onClick={handleSave}
                 disabled={saving || !slug || slug.length < 3}
-                style={{ width: '100%', padding: '1rem', background: saving ? 'rgba(79,70,229,0.3)' : 'linear-gradient(135deg, #4f46e5, #7c3aed)', color: '#fff', border: 'none', borderRadius: 12, fontWeight: 700, fontSize: '1rem', fontFamily: 'Outfit, sans-serif', cursor: saving ? 'not-allowed' : 'pointer', transition: 'all 0.2s', opacity: !slug || slug.length < 3 ? 0.5 : 1, boxShadow: '0 4px 16px rgba(79,70,229,0.3)' }}>
-                {saving ? '⏳ Menyimpan...' : '👁 Pratinjau & Lanjutkan →'}
+                className={styles.btnPrimaryFull}
+              >
+                {existingSiteRecord?.status === 'published' ? (
+                  <>
+                    <Save size={16} strokeWidth={1.75} />
+                    <span>{saving ? tr('Menyimpan...', 'Saving...') : tr('Simpan Perubahan Situs', 'Save Site Updates')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye size={16} strokeWidth={1.75} />
+                    <span>{saving ? tr('Menyimpan...', 'Saving...') : tr('Simpan & Lihat Pratinjau', 'Save & Open Preview')}</span>
+                  </>
+                )}
               </button>
             </div>
           )}
         </div>
       </div>
 
-      {/* ── RIGHT: Live preview ── */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: '#eceef5' }}>
-
-        {/* Preview header */}
-        <div style={{ padding: '0.75rem 1.5rem', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, background: '#f5f6fa' }}>
-          <p style={{ margin: 0, fontSize: '0.75rem', color: '#9ca3af' }}>
-            ✦ Preview berubah secara real-time
+      <div className={`${styles.previewColumn} ${mobilePreviewOpen ? styles.previewColumnOpen : ''}`}>
+        <div className={styles.previewTopBar}>
+          <p className={styles.previewHint}>
+            {tr('Pratinjau langsung diperbarui otomatis saat Anda mengetik', 'Live preview updates as you type')}
           </p>
-          {/* Device toggle */}
-          <div style={{ display: 'flex', gap: '0.4rem', background: '#ffffff', padding: '0.25rem', borderRadius: 8, border: '1.5px solid #e5e7eb' }}>
-            {(['mobile', 'desktop'] as const).map(d => (
-              <button key={d} onClick={() => setPreviewDevice(d)}
-                style={{ padding: '0.25rem 0.75rem', borderRadius: 6, border: 'none', cursor: 'pointer', background: previewDevice === d ? 'var(--primary)' : 'transparent', color: previewDevice === d ? '#ffffff' : '#6b7280', fontSize: '0.78rem', fontWeight: 600, transition: 'all 0.2s' }}>
-                {d === 'mobile' ? '📱 Mobile' : '🖥 Desktop'}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div className={styles.deviceSwitch}>
+              <button
+                type="button"
+                onClick={() => setPreviewDevice('mobile')}
+                className={`${styles.deviceBtn} ${isMobile ? styles.deviceBtnActive : ''}`}
+              >
+                <Smartphone size={14} strokeWidth={1.75} />
+                <span>Mobile</span>
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setPreviewDevice('desktop')}
+                className={`${styles.deviceBtn} ${!isMobile ? styles.deviceBtnActive : ''}`}
+              >
+                <Monitor size={14} strokeWidth={1.75} />
+                <span>Desktop</span>
+              </button>
+            </div>
+            {mobilePreviewOpen && (
+              <button
+                type="button"
+                onClick={() => setMobilePreviewOpen(false)}
+                aria-label="Close mobile preview"
+                style={{ padding: '0.35rem', color: 'var(--text-primary)' }}
+              >
+                <X size={18} strokeWidth={1.75} />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Device frame */}
-        <div style={{ flex: 1, display: 'flex', alignItems: isMobile ? 'center' : 'stretch', justifyContent: 'center', padding: isMobile ? '1.5rem' : '0', overflow: 'hidden' }}>
-          <div style={{
-            width: isMobile ? 390 : '100%',
-            height: isMobile ? 'calc(100vh - 120px)' : '100%',
-            maxHeight: isMobile ? 780 : 'none',
-            borderRadius: isMobile ? 36 : 0,
-            border: isMobile ? '6px solid #d1d5db' : 'none',
-            overflow: 'hidden',
-            boxShadow: isMobile ? '0 20px 60px rgba(0,0,0,0.15)' : 'none',
-            flexShrink: 0,
-            transition: 'all 0.4s cubic-bezier(0.4,0,0.2,1)',
-          }}>
-            {isMobile && (
-              <div style={{ height: 26, background: '#e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <div style={{ width: 56, height: 4, background: '#9ca3af', borderRadius: 999 }} />
+        <div className={`${styles.previewStage} ${!isMobile ? styles.previewStageDesktop : ''}`}>
+          {isMobile ? (
+            <div className={styles.mobileFrame}>
+              <div className={styles.mobileNotch}>
+                <div className={styles.mobileNotchBar} />
               </div>
-            )}
-            <div style={{ height: isMobile ? 'calc(100% - 26px)' : '100%', overflowY: 'auto', overflowX: 'hidden', transform: 'translateZ(0)' }}>
-              <LiveTemplatePreview templateId={templateId} site={mockSite} />
+              <div className={styles.frameScroll}>
+                <LiveTemplatePreview templateId={templateId} site={mockSite} />
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className={styles.desktopFrame}>
+              <div className={styles.frameScroll}>
+                <LiveTemplatePreview templateId={templateId} site={mockSite} />
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      <button
+        type="button"
+        className={styles.mobilePreviewToggle}
+        onClick={() => setMobilePreviewOpen((prev) => !prev)}
+      >
+        {mobilePreviewOpen ? <X size={16} strokeWidth={1.75} /> : <QrCode size={16} strokeWidth={1.75} />}
+        <span>{mobilePreviewOpen ? tr('Tutup Pratinjau', 'Close Preview') : tr('Lihat Pratinjau', 'Live Preview')}</span>
+      </button>
     </div>
+  );
+}
+
+export default function CustomizePage() {
+  return (
+    <Suspense fallback={<div style={{ minHeight: '100vh', background: 'var(--bg-dark)' }} />}>
+      <CustomizeInner />
+    </Suspense>
   );
 }
