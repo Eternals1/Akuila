@@ -10,9 +10,12 @@ interface AuthContextType {
   loading: boolean;
   language: Language;
   isCloud: boolean;
-  login: (email: string, password: string) => Promise<boolean>;
-  register: (name: string, email: string, password: string) => Promise<boolean>;
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  register: (name: string, email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   loginWithGoogle: (name?: string, email?: string, avatar?: string) => Promise<boolean>;
+  resetPassword: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  updatePassword: (newPassword: string) => Promise<{ ok: boolean; error?: string }>;
+  updateProfile: (name: string, lang?: Language) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
   setLanguage: (lang: Language) => void;
 }
@@ -22,56 +25,16 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [language, setLang] = useState<Language>('en');
+  const [language, setLang] = useState<Language>('id');
 
-  useEffect(() => {
-    // 1. Load saved language from localStorage
-    const savedLang = storage.getLanguage();
-    if (savedLang) setLang(savedLang);
-
-    // 2. If real Supabase is configured, listen to onAuthStateChange real-time stream
-    if (isSupabaseConfigured) {
-      // Check current session first
-      supabase.auth.getSession().then(async ({ data: { session } }) => {
-        if (session?.user) {
-          await syncSupabaseUser(session.user, savedLang);
-        } else {
-          setUser(null);
-          storage.clearCurrentUser();
-        }
-        setLoading(false);
-      });
-
-      const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-        if (session?.user) {
-          await syncSupabaseUser(session.user, savedLang);
-        } else {
-          setUser(null);
-          storage.clearCurrentUser();
-        }
-        setLoading(false);
-      });
-
-      return () => {
-        subscription.unsubscribe();
-      };
-    } else {
-      // Fallback to localStorage if Supabase API keys are not yet configured in .env.local
-      const currentUser = storage.getCurrentUser();
-      if (currentUser) setUser(currentUser);
-      setLoading(false);
-    }
-  }, []);
-
-  const syncSupabaseUser = async (sbUser: any, savedLang?: string) => {
+  const syncSupabaseUser = useCallback(async (sbUser: any, savedLang?: Language) => {
     try {
-      // Fetch user profile from Supabase 'users' table
       const { data: userDoc, error } = await supabase
         .from('users')
         .select('*')
         .eq('id', sbUser.id)
-        .single();
-      
+        .maybeSingle();
+
       if (userDoc && !error) {
         const userData: User = {
           id: userDoc.id,
@@ -85,17 +48,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(userData);
         storage.setCurrentUser(userData);
       } else {
-        // Create user row if missing (e.g. first time Google OAuth login)
         const newUser: User = {
           id: sbUser.id,
           name: sbUser.user_metadata?.full_name || sbUser.user_metadata?.name || 'Pengguna Akuila',
           email: sbUser.email || '',
           password: 'supabase-oauth-token',
-          avatar: sbUser.user_metadata?.avatar_url || sbUser.user_metadata?.picture || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+          avatar: sbUser.user_metadata?.avatar_url || sbUser.user_metadata?.picture || undefined,
           createdAt: new Date().toISOString(),
-          language: (savedLang as Language) || 'id',
+          language: savedLang || 'id',
         };
-        
+
         await supabase.from('users').upsert({
           id: newUser.id,
           name: newUser.name,
@@ -104,12 +66,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           created_at: newUser.createdAt,
           language: newUser.language,
         });
-        
+
         setUser(newUser);
         storage.setCurrentUser(newUser);
       }
     } catch (err) {
-      console.error('⚠️ [Supabase] Error loading user data, falling back to basic profile:', err);
+      console.error('[Supabase] Error loading user profile:', err);
       const basicUser: User = {
         id: sbUser.id,
         name: sbUser.user_metadata?.full_name || 'Pengguna Akuila',
@@ -117,165 +79,320 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password: 'supabase-token',
         avatar: sbUser.user_metadata?.avatar_url || undefined,
         createdAt: new Date().toISOString(),
-        language: 'id',
+        language: savedLang || 'id',
       };
       setUser(basicUser);
       storage.setCurrentUser(basicUser);
     }
-  };
-
-  const login = useCallback(async (email: string, password: string): Promise<boolean> => {
-    if (isSupabaseConfigured) {
-      try {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) {
-          console.error('❌ [Supabase Auth] Login error:', error.message);
-          if (error.message.includes('Email not confirmed')) {
-            alert('⚠️ Email belum dikonfirmasi!\n\nSolusi di Supabase Dashboard:\n1. Buka menu Authentication -> Providers -> klik Email.\n2. Matikan (uncheck) opsi "Confirm email" lalu klik Save.\n3. Di tab Users, klik titik tiga (...) pada akun Anda lalu pilih "Confirm user" (atau daftar ulang akun baru).');
-          }
-          return false;
-        }
-        return true;
-      } catch (err) {
-        console.error('❌ [Supabase Auth] Login error:', err);
-        return false;
-      }
-    } else {
-      // Local fallback
-      const users = storage.getUsers();
-      const found = users.find(u => u.email === email && u.password === password);
-      if (found) {
-        setUser(found);
-        storage.setCurrentUser(found);
-        return true;
-      }
-      return false;
-    }
   }, []);
 
-  const register = useCallback(async (name: string, email: string, password: string): Promise<boolean> => {
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { full_name: name }
-          }
-        });
-        if (error || !data.user) {
-          console.error('❌ [Supabase Auth] Register error:', error?.message);
-          return false;
-        }
-        
-        const newUser: User = {
-          id: data.user.id,
-          name,
-          email,
-          password: 'encrypted-in-supabase',
-          createdAt: new Date().toISOString(),
-          language: language,
-        };
-        await supabase.from('users').upsert({
-          id: newUser.id,
-          name: newUser.name,
-          email: newUser.email,
-          created_at: newUser.createdAt,
-          language: newUser.language,
-        });
-        
-        setUser(newUser);
-        storage.setCurrentUser(newUser);
-        return true;
-      } catch (err) {
-        console.error('❌ [Supabase Auth] Register error:', err);
-        return false;
-      }
-    } else {
-      // Local fallback
-      const users = storage.getUsers();
-      const exists = users.find(u => u.email === email);
-      if (exists) return false;
-      
-      const newUser: User = {
-        id: storage.generateId(),
-        name,
-        email,
-        password,
-        createdAt: new Date().toISOString(),
-        language: language,
-      };
-      storage.saveUser(newUser);
-      setUser(newUser);
-      storage.setCurrentUser(newUser);
-      return true;
-    }
-  }, [language]);
+  useEffect(() => {
+    const savedLang = storage.getLanguage();
+    if (savedLang) setLang(savedLang);
 
-  const loginWithGoogle = useCallback(async (name: string = 'Pengguna Google', email: string = 'user.google@gmail.com', avatar?: string): Promise<boolean> => {
     if (isSupabaseConfigured) {
-      try {
-        // Asli mengalihkan ke halaman Google OAuth resmi dari Supabase
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/catalog` : undefined,
-          }
-        });
-        if (error) {
-          console.error('❌ [Supabase Google OAuth] Error:', error.message);
-          return false;
+      supabase.auth.getSession().then(async ({ data: { session } }) => {
+        if (session?.user) {
+          await syncSupabaseUser(session.user, savedLang);
+        } else {
+          setUser(null);
+          storage.clearCurrentUser();
         }
-        return true;
-      } catch (err) {
-        console.error('❌ [Supabase Google OAuth] Error:', err);
-        return false;
-      }
+        setLoading(false);
+      });
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange(async (_event, session) => {
+        if (session?.user) {
+          await syncSupabaseUser(session.user, savedLang);
+        } else {
+          setUser(null);
+          storage.clearCurrentUser();
+        }
+        setLoading(false);
+      });
+
+      return () => {
+        subscription.unsubscribe();
+      };
     } else {
-      // Local simulation fallback jika API key di .env.local masih default
-      const users = storage.getUsers();
-      let existing = users.find(u => u.email === email);
-      if (!existing) {
-        existing = {
+      const currentUser = storage.getCurrentUser();
+      if (currentUser) setUser(currentUser);
+      setLoading(false);
+    }
+  }, [syncSupabaseUser]);
+
+  const login = useCallback(
+    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      if (isSupabaseConfigured) {
+        try {
+          const { error } = await supabase.auth.signInWithPassword({ email, password });
+          if (error) {
+            console.error('[Supabase Auth] Login error:', error.message);
+            if (error.message.includes('Email not confirmed')) {
+              return {
+                ok: false,
+                error:
+                  'Email Anda belum dikonfirmasi. Cek kotak masuk email Anda atau konfirmasi pengguna di Supabase Dashboard.',
+              };
+            }
+            return { ok: false, error: 'Email atau kata sandi tidak valid.' };
+          }
+          return { ok: true };
+        } catch (err) {
+          console.error('[Supabase Auth] Login exception:', err);
+          return { ok: false, error: 'Gagal menghubungi server autentikasi.' };
+        }
+      } else {
+        const users = storage.getUsers();
+        const found = users.find((u) => u.email === email && u.password === password);
+        if (found) {
+          setUser(found);
+          storage.setCurrentUser(found);
+          return { ok: true };
+        }
+        return { ok: false, error: 'Email atau kata sandi tidak valid.' };
+      }
+    },
+    []
+  );
+
+  const register = useCallback(
+    async (
+      name: string,
+      email: string,
+      password: string
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (isSupabaseConfigured) {
+        try {
+          const { data, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+              data: { full_name: name },
+            },
+          });
+          if (error || !data.user) {
+            console.error('[Supabase Auth] Register error:', error?.message);
+            return { ok: false, error: error?.message || 'Pendaftaran gagal.' };
+          }
+
+          const newUser: User = {
+            id: data.user.id,
+            name,
+            email,
+            password: 'encrypted-in-supabase',
+            createdAt: new Date().toISOString(),
+            language,
+          };
+          await supabase.from('users').upsert({
+            id: newUser.id,
+            name: newUser.name,
+            email: newUser.email,
+            created_at: newUser.createdAt,
+            language: newUser.language,
+          });
+
+          setUser(newUser);
+          storage.setCurrentUser(newUser);
+          return { ok: true };
+        } catch (err) {
+          console.error('[Supabase Auth] Register exception:', err);
+          return { ok: false, error: 'Terjadi kesalahan saat mendaftar.' };
+        }
+      } else {
+        const users = storage.getUsers();
+        const exists = users.find((u) => u.email === email);
+        if (exists) return { ok: false, error: 'Email sudah terdaftar.' };
+
+        const newUser: User = {
           id: storage.generateId(),
           name,
           email,
-          password: 'google-oauth-token',
-          avatar: avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+          password,
           createdAt: new Date().toISOString(),
-          language: language,
+          language,
         };
-        storage.saveUser(existing);
-      } else if (avatar && !existing.avatar) {
-        existing.avatar = avatar;
-        storage.saveUser(existing);
+        storage.saveUser(newUser);
+        setUser(newUser);
+        storage.setCurrentUser(newUser);
+        return { ok: true };
       }
-      setUser(existing);
-      storage.setCurrentUser(existing);
-      return true;
-    }
-  }, [language]);
+    },
+    [language]
+  );
+
+  const loginWithGoogle = useCallback(
+    async (
+      name = 'Pengguna Google',
+      email = 'user.google@gmail.com',
+      avatar?: string
+    ): Promise<boolean> => {
+      if (isSupabaseConfigured) {
+        try {
+          const { error } = await supabase.auth.signInWithOAuth({
+            provider: 'google',
+            options: {
+              redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/dashboard` : undefined,
+            },
+          });
+          if (error) {
+            console.error('[Supabase Google OAuth] Error:', error.message);
+            return false;
+          }
+          return true;
+        } catch (err) {
+          console.error('[Supabase Google OAuth] Exception:', err);
+          return false;
+        }
+      } else {
+        const users = storage.getUsers();
+        let existing = users.find((u) => u.email === email);
+        if (!existing) {
+          existing = {
+            id: storage.generateId(),
+            name,
+            email,
+            password: 'google-oauth-token',
+            avatar,
+            createdAt: new Date().toISOString(),
+            language,
+          };
+          storage.saveUser(existing);
+        } else if (avatar && !existing.avatar) {
+          existing.avatar = avatar;
+          storage.saveUser(existing);
+        }
+        setUser(existing);
+        storage.setCurrentUser(existing);
+        return true;
+      }
+    },
+    [language]
+  );
+
+  const resetPassword = useCallback(
+    async (email: string): Promise<{ ok: boolean; error?: string }> => {
+      if (isSupabaseConfigured) {
+        try {
+          const redirectTo =
+            typeof window !== 'undefined'
+              ? `${window.location.origin}/auth/reset-password`
+              : undefined;
+          const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+          if (error) {
+            console.error('[Supabase Auth] Reset password error:', error.message);
+            return { ok: false, error: error.message };
+          }
+          return { ok: true };
+        } catch (err) {
+          console.error('[Supabase Auth] Reset password exception:', err);
+          return { ok: false, error: 'Gagal mengirim email reset kata sandi.' };
+        }
+      }
+      return { ok: true };
+    },
+    []
+  );
+
+  const updatePassword = useCallback(
+    async (newPassword: string): Promise<{ ok: boolean; error?: string }> => {
+      if (newPassword.length < 6) {
+        return { ok: false, error: 'Kata sandi minimal 6 karakter.' };
+      }
+      if (isSupabaseConfigured) {
+        try {
+          const { error } = await supabase.auth.updateUser({ password: newPassword });
+          if (error) return { ok: false, error: error.message };
+          return { ok: true };
+        } catch (err) {
+          console.error('[Supabase Auth] Update password error:', err);
+          return { ok: false, error: 'Gagal memperbarui kata sandi.' };
+        }
+      } else if (user) {
+        const updated: User = { ...user, password: newPassword };
+        storage.saveUser(updated);
+        storage.setCurrentUser(updated);
+        setUser(updated);
+        return { ok: true };
+      }
+      return { ok: false, error: 'Sesi pengguna tidak ditemukan.' };
+    },
+    [user]
+  );
+
+  const updateProfile = useCallback(
+    async (name: string, nextLang?: Language): Promise<{ ok: boolean; error?: string }> => {
+      if (!user) return { ok: false, error: 'Belum masuk.' };
+      const trimmed = name.trim();
+      if (trimmed.length < 2) return { ok: false, error: 'Nama minimal 2 karakter.' };
+
+      const targetLang = nextLang || language;
+      const updatedUser: User = { ...user, name: trimmed, language: targetLang };
+
+      if (isSupabaseConfigured) {
+        const { error: dbError } = await supabase
+          .from('users')
+          .update({ name: trimmed, language: targetLang })
+          .eq('id', user.id);
+        if (dbError) {
+          console.error('[Supabase] Update profile error:', dbError.message);
+          return { ok: false, error: dbError.message };
+        }
+        await supabase.auth.updateUser({ data: { full_name: trimmed } });
+      }
+
+      storage.saveUser(updatedUser);
+      storage.setCurrentUser(updatedUser);
+      storage.setLanguage(targetLang);
+      setLang(targetLang);
+      setUser(updatedUser);
+      return { ok: true };
+    },
+    [user, language]
+  );
 
   const logout = useCallback(async () => {
     if (isSupabaseConfigured) {
-      try {
-        await supabase.auth.signOut();
-      } catch (err) {
-        console.error('❌ [Supabase Auth] Logout error:', err);
-      }
+      await supabase.auth.signOut();
     }
     setUser(null);
     storage.clearCurrentUser();
     storage.clearAllDraftsAndMedia();
   }, []);
 
-  const setLanguage = useCallback((lang: Language) => {
-    setLang(lang);
-    storage.setLanguage(lang);
-  }, []);
+  const setLanguage = useCallback(
+    (lang: Language) => {
+      setLang(lang);
+      storage.setLanguage(lang);
+      if (user) {
+        const updatedUser = { ...user, language: lang };
+        setUser(updatedUser);
+        storage.saveUser(updatedUser);
+        storage.setCurrentUser(updatedUser);
+      }
+    },
+    [user]
+  );
 
   return (
-    <AuthContext.Provider value={{ user, loading, language, isCloud: isSupabaseConfigured, login, register, loginWithGoogle, logout, setLanguage }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        language,
+        isCloud: isSupabaseConfigured,
+        login,
+        register,
+        loginWithGoogle,
+        resetPassword,
+        updatePassword,
+        updateProfile,
+        logout,
+        setLanguage,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -283,7 +400,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
+  if (context === undefined) {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;

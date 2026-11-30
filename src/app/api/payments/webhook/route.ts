@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+
+/**
+ * Production Midtrans Payment Notification Webhook.
+ * Verifies SHA-512 signature before marking payments as paid and publishing sites.
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const payload = await req.json();
+    const {
+      order_id,
+      status_code,
+      gross_amount,
+      signature_key,
+      transaction_status,
+      fraud_status,
+    } = payload as Record<string, string>;
+
+    const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
+    if (!serverKey) {
+      return NextResponse.json(
+        { error: 'MIDTRANS_SERVER_KEY belum dikonfigurasi di server.' },
+        { status: 503 }
+      );
+    }
+
+    const expectedSignature = crypto
+      .createHash('sha512')
+      .update(`${order_id}${status_code}${gross_amount}${serverKey}`)
+      .digest('hex');
+
+    if (signature_key !== expectedSignature) {
+      return NextResponse.json({ error: 'Signature tidak valid.' }, { status: 403 });
+    }
+
+    const isPaid =
+      (transaction_status === 'capture' && (!fraud_status || fraud_status === 'accept')) ||
+      transaction_status === 'settlement';
+    const isFailed = ['cancel', 'deny', 'expire', 'failure'].includes(transaction_status);
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (supabaseUrl && serviceRoleKey && order_id) {
+      const admin = createClient(supabaseUrl, serviceRoleKey);
+      const nextStatus = isPaid ? 'paid' : isFailed ? 'failed' : 'pending';
+      const nowIso = new Date().toISOString();
+
+      const { data: paymentRow } = await admin
+        .from('payments')
+        .update({
+          status: nextStatus,
+          paid_at: isPaid ? nowIso : null,
+        })
+        .eq('id', order_id)
+        .select('site_id')
+        .maybeSingle();
+
+      if (isPaid && paymentRow?.site_id) {
+        await admin
+          .from('sites')
+          .update({
+            status: 'published',
+            published_at: nowIso,
+          })
+          .eq('id', paymentRow.site_id);
+      }
+    }
+
+    return NextResponse.json({ received: true, orderId: order_id, status: transaction_status });
+  } catch (error) {
+    console.error('[API /payments/webhook] Error:', error);
+    return NextResponse.json({ error: 'Webhook gagal diproses.' }, { status: 500 });
+  }
+}

@@ -10,19 +10,17 @@ export const STORAGE_KEYS = {
   DRAFT_SITE: 'akuila_draft_site',
 } as const;
 
-// Helper function to generate a unique ID
 export const generateId = (): string => {
   return Math.random().toString(36).substring(2, 9) + Date.now().toString(36);
 };
 
-// Generic CRUD operations for localStorage
 export const getItem = <T>(key: string): T | null => {
   if (typeof window === 'undefined') return null;
   try {
     const item = window.localStorage.getItem(key);
-    return item ? JSON.parse(item) as T : null;
+    return item ? (JSON.parse(item) as T) : null;
   } catch (error) {
-    console.error(`Error reading ${key} from localStorage:`, error);
+    console.error(`[Storage] Error reading ${key}:`, error);
     return null;
   }
 };
@@ -32,7 +30,7 @@ export const setItem = <T>(key: string, value: T): void => {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch (error) {
-    console.error(`Error writing ${key} to localStorage:`, error);
+    console.error(`[Storage] Error writing ${key}:`, error);
   }
 };
 
@@ -41,7 +39,7 @@ export const removeItem = (key: string): void => {
   try {
     window.localStorage.removeItem(key);
   } catch (error) {
-    console.error(`Error removing ${key} from localStorage:`, error);
+    console.error(`[Storage] Error removing ${key}:`, error);
   }
 };
 
@@ -54,27 +52,30 @@ export const getUsers = (): User[] => {
 
 export const saveUser = (user: User): void => {
   const users = getUsers();
-  const existingIndex = users.findIndex(u => u.id === user.id);
-  
+  const existingIndex = users.findIndex((u) => u.id === user.id);
+
   if (existingIndex >= 0) {
     users[existingIndex] = user;
   } else {
     users.push(user);
   }
-  
+
   setItem(STORAGE_KEYS.USERS, users);
 
   if (isSupabaseConfigured) {
-    supabase.from('users').upsert({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      avatar: user.avatar,
-      created_at: user.createdAt || new Date().toISOString(),
-      language: user.language || 'id'
-    }).then(({ error }) => {
-      if (error) console.error('⚠️ [Supabase] Gagal menyimpan user ke cloud:', error.message);
-    });
+    supabase
+      .from('users')
+      .upsert({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        avatar: user.avatar,
+        created_at: user.createdAt || new Date().toISOString(),
+        language: user.language || 'id',
+      })
+      .then(({ error }) => {
+        if (error) console.error('[Supabase] Failed to save user:', error.message);
+      });
   }
 };
 
@@ -90,6 +91,73 @@ export const clearCurrentUser = (): void => {
   removeItem(STORAGE_KEYS.CURRENT_USER);
 };
 
+// All known base64 media fields across both SakuraGift & StarlightCelebration templates
+export const MEDIA_FIELDS = [
+  'couple_photo',
+  'photo',
+  'song',
+  'audio',
+  'bucket_flower',
+  'memory_photo_1',
+  'memory_photo_2',
+  'memory_photo_3',
+  'memory_photo_4',
+  'memory_photo_5',
+  'memory_photo_6',
+  'memory_photo_7',
+  'memory_photo_8',
+  'slide_1_photo',
+  'slide_2_photo',
+  'slide_3_photo',
+  'menu_icon_1',
+  'menu_icon_2',
+  'menu_icon_3',
+  'menu_icon_4',
+  'photo_1',
+  'photo_2',
+  'photo_3',
+  'photo_4',
+  'photo_5',
+  'photo_6',
+  'photo_7',
+  'photo_8',
+] as const;
+
+/** Strip base64 from site.customization and save media to sessionStorage. */
+const saveMediaSeparately = (site: Site): Site => {
+  if (typeof window === 'undefined') return site;
+  const media: Record<string, string> = {};
+  const cleanCustomization = { ...site.customization };
+  for (const f of MEDIA_FIELDS) {
+    const val = String(cleanCustomization[f] ?? '');
+    if (val.startsWith('data:')) {
+      media[f] = val;
+      delete cleanCustomization[f];
+    }
+  }
+  try {
+    if (Object.keys(media).length > 0) {
+      sessionStorage.setItem(`akuila_media_${site.id}`, JSON.stringify(media));
+    }
+  } catch (e) {
+    console.warn('[Storage] sessionStorage media save failed:', e);
+  }
+  return { ...site, customization: cleanCustomization };
+};
+
+/** Merge sessionStorage media back into a site object when reading. */
+const mergeMedia = (site: Site): Site => {
+  if (typeof window === 'undefined') return site;
+  try {
+    const raw = sessionStorage.getItem(`akuila_media_${site.id}`);
+    if (!raw) return site;
+    const media = JSON.parse(raw) as Record<string, string>;
+    return { ...site, customization: { ...site.customization, ...media } };
+  } catch {
+    return site;
+  }
+};
+
 // Site operations
 export const getSites = (): Site[] => {
   return getItem<Site[]>(STORAGE_KEYS.SITES) || [];
@@ -97,23 +165,23 @@ export const getSites = (): Site[] => {
 
 export const getUserSites = (userId: string): Site[] => {
   const sites = getSites();
-  return sites.filter(site => site.userId === userId);
+  return sites.filter((site) => site.userId === userId);
 };
 
 export const getSiteBySlug = (slug: string): Site | undefined => {
   const sites = getSites();
-  const site = sites.find(site => site.slug === slug);
+  const site = sites.find((s) => s.slug === slug);
   return site ? mergeMedia(site) : undefined;
 };
 
 export const getSiteById = (id: string): Site | undefined => {
   const sites = getSites();
-  const site = sites.find(site => site.id === id);
+  const site = sites.find((s) => s.id === id);
   return site ? mergeMedia(site) : undefined;
 };
 
-// Helper mapping untuk Supabase SQL
-const mapRowToSite = (row: any): Site => ({
+// Supabase SQL row mappers
+const mapRowToSite = (row: Record<string, any>): Site => ({
   id: row.id,
   slug: row.slug,
   templateId: row.template_id,
@@ -124,23 +192,28 @@ const mapRowToSite = (row: any): Site => ({
   views: row.views || 0,
   customization: row.customization || {},
   colorScheme: row.color_scheme || {
-    primary: '#D4AF37',
-    secondary: '#F5E6CC',
-    accent: '#8B7355',
-    background: '#0F0E17',
-    text: '#FFFFFE',
+    primary: '#E8547A',
+    secondary: '#F4A0B5',
+    accent: '#FFD6E7',
+    background: '#1A0A0F',
+    text: '#FFE8F0',
   },
-  font: row.font || 'Outfit',
+  font: row.font || 'Gilroy',
   qrConfig: row.qr_config || {
     shape: 'rounded',
-    foreground: '#000000',
+    foreground: '#141416',
     background: '#FFFFFF',
-    cornerColor: '#000000',
+    cornerColor: '#141416',
   },
 });
 
-const mapSiteToRow = (site: Site): any => {
-  const derivedTitle = site.customization?.couple_names || site.customization?.title || site.customization?.name || site.slug || 'Undangan Akuila';
+const mapSiteToRow = (site: Site): Record<string, any> => {
+  const derivedTitle =
+    site.customization?.recipient_name ||
+    site.customization?.couple_names ||
+    site.customization?.title ||
+    site.slug ||
+    'Hadiah Akuila';
   return {
     id: site.id,
     slug: site.slug,
@@ -158,20 +231,24 @@ const mapSiteToRow = (site: Site): any => {
   };
 };
 
-// Async Cloud Supabase Sync methods (Zero-latency Hybrid Offline-First)
+// Cloud Supabase sync methods
 export const syncUserSitesFromCloud = async (userId: string): Promise<Site[]> => {
   if (!isSupabaseConfigured || typeof window === 'undefined') return getUserSites(userId);
   try {
-    const { data, error } = await supabase.from('sites').select('*').eq('user_id', userId);
-    if (data && !error && data.length > 0) {
+    const { data, error } = await supabase
+      .from('sites')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    if (data && !error) {
       const cloudSites: Site[] = data.map(mapRowToSite);
       const allSites = getSites();
-      const otherSites = allSites.filter(s => s.userId !== userId);
-      setItem(STORAGE_KEYS.SITES, [...otherSites, ...cloudSites]);
+      const otherSites = allSites.filter((s) => s.userId !== userId);
+      setItem(STORAGE_KEYS.SITES, [...otherSites, ...cloudSites.map(saveMediaSeparately)]);
       return cloudSites;
     }
   } catch (err) {
-    console.error('⚠️ [Supabase] Gagal menyinkronkan daftar situs dari cloud:', err);
+    console.error('[Supabase] Failed to sync user sites:', err);
   }
   return getUserSites(userId);
 };
@@ -179,14 +256,23 @@ export const syncUserSitesFromCloud = async (userId: string): Promise<Site[]> =>
 export const syncSiteBySlugFromCloud = async (slug: string): Promise<Site | undefined> => {
   if (!isSupabaseConfigured || typeof window === 'undefined') return getSiteBySlug(slug);
   try {
-    const { data, error } = await supabase.from('sites').select('*').eq('slug', slug).single();
+    const { data, error } = await supabase
+      .from('sites')
+      .select('*')
+      .eq('slug', slug)
+      .maybeSingle();
     if (data && !error) {
       const cloudSite = mapRowToSite(data);
-      updateSite(cloudSite);
+      const sites = getSites();
+      const idx = sites.findIndex((s) => s.id === cloudSite.id);
+      const stripped = saveMediaSeparately(cloudSite);
+      if (idx >= 0) sites[idx] = stripped;
+      else sites.push(stripped);
+      setItem(STORAGE_KEYS.SITES, sites);
       return cloudSite;
     }
   } catch (err) {
-    console.error('⚠️ [Supabase] Gagal menyinkronkan situs berdasarkan slug:', err);
+    console.error('[Supabase] Failed to sync site by slug:', err);
   }
   return getSiteBySlug(slug);
 };
@@ -194,110 +280,119 @@ export const syncSiteBySlugFromCloud = async (slug: string): Promise<Site | unde
 export const syncSiteByIdFromCloud = async (id: string): Promise<Site | undefined> => {
   if (!isSupabaseConfigured || typeof window === 'undefined') return getSiteById(id);
   try {
-    const { data, error } = await supabase.from('sites').select('*').eq('id', id).single();
+    const { data, error } = await supabase
+      .from('sites')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
     if (data && !error) {
       const cloudSite = mapRowToSite(data);
-      updateSite(cloudSite);
+      const sites = getSites();
+      const idx = sites.findIndex((s) => s.id === cloudSite.id);
+      const stripped = saveMediaSeparately(cloudSite);
+      if (idx >= 0) sites[idx] = stripped;
+      else sites.push(stripped);
+      setItem(STORAGE_KEYS.SITES, sites);
       return cloudSite;
     }
   } catch (err) {
-    console.error('⚠️ [Supabase] Gagal menyinkronkan situs berdasarkan id:', err);
+    console.error('[Supabase] Failed to sync site by id:', err);
   }
   return getSiteById(id);
-};
-
-// All known base64 media fields across all templates
-const MEDIA_FIELDS = [
-  'couple_photo', 'photo', 'song', 'audio',
-  'memory_photo_1', 'memory_photo_2', 'memory_photo_3',
-  'memory_photo_4', 'memory_photo_5', 'memory_photo_6',
-  'slide_1_photo', 'slide_2_photo', 'slide_3_photo',
-];
-
-/** Strip base64 from site.customization and save media to sessionStorage. Returns stripped site. */
-const saveMediaSeparately = (site: Site): Site => {
-  if (typeof window === 'undefined') return site;
-  const media: Record<string, string> = {};
-  const cleanCustomization = { ...site.customization };
-  for (const f of MEDIA_FIELDS) {
-    const val = String(cleanCustomization[f] ?? '');
-    if (val.startsWith('data:')) {
-      media[f] = val;
-      delete cleanCustomization[f];
-    }
-  }
-  try {
-    if (Object.keys(media).length > 0) {
-      sessionStorage.setItem(`akuila_media_${site.id}`, JSON.stringify(media));
-    }
-  } catch (e) { console.warn('sessionStorage media save failed:', e); }
-  return { ...site, customization: cleanCustomization };
-};
-
-/** Merge sessionStorage media back into a site object when reading. */
-const mergeMedia = (site: Site): Site => {
-  if (typeof window === 'undefined') return site;
-  try {
-    const raw = sessionStorage.getItem(`akuila_media_${site.id}`);
-    if (!raw) return site;
-    const media = JSON.parse(raw) as Record<string, string>;
-    return { ...site, customization: { ...site.customization, ...media } };
-  } catch { return site; }
 };
 
 export const saveSite = (site: Site): void => {
   const sites = getSites();
   const stripped = saveMediaSeparately(site);
-  sites.push(stripped);
+  sites.unshift(stripped);
   setItem(STORAGE_KEYS.SITES, sites);
 
   if (isSupabaseConfigured) {
     const row = mapSiteToRow(site);
-    supabase.from('sites').upsert(row).then(({ error }) => {
-      if (error) {
-        console.warn('⚠️ [Supabase] Gagal menyimpan dengan foto penuh, mencoba tanpa base64:', error.message);
-        const strippedRow = mapSiteToRow(stripped);
-        supabase.from('sites').upsert(strippedRow).then(({ error: err2 }) => {
-          if (err2) console.error('⚠️ [Supabase] Gagal menyimpan versi tanpa base64:', err2.message);
-        });
-      }
-    });
+    supabase
+      .from('sites')
+      .upsert(row)
+      .then(({ error }) => {
+        if (error) {
+          console.warn('[Supabase] Retrying site save without raw base64:', error.message);
+          const strippedRow = mapSiteToRow(stripped);
+          supabase
+            .from('sites')
+            .upsert(strippedRow)
+            .then(({ error: err2 }) => {
+              if (err2) console.error('[Supabase] Failed to save stripped site:', err2.message);
+            });
+        }
+      });
   }
 };
 
 export const updateSite = (updatedSite: Site): void => {
   const sites = getSites();
-  const index = sites.findIndex(site => site.id === updatedSite.id);
+  const index = sites.findIndex((site) => site.id === updatedSite.id);
   const stripped = saveMediaSeparately(updatedSite);
   if (index >= 0) {
     sites[index] = stripped;
   } else {
-    sites.push(stripped);
+    sites.unshift(stripped);
   }
   setItem(STORAGE_KEYS.SITES, sites);
 
   if (isSupabaseConfigured) {
     const row = mapSiteToRow(updatedSite);
-    supabase.from('sites').upsert(row).then(({ error }) => {
-      if (error) {
-        const strippedRow = mapSiteToRow(stripped);
-        supabase.from('sites').upsert(strippedRow).then(({ error: err2 }) => {
-          if (err2) console.error('⚠️ [Supabase] Gagal update versi tanpa base64:', err2.message);
-        });
-      }
-    });
+    supabase
+      .from('sites')
+      .upsert(row)
+      .then(({ error }) => {
+        if (error) {
+          const strippedRow = mapSiteToRow(stripped);
+          supabase
+            .from('sites')
+            .upsert(strippedRow)
+            .then(({ error: err2 }) => {
+              if (err2) console.error('[Supabase] Failed to update stripped site:', err2.message);
+            });
+        }
+      });
+  }
+};
+
+export const incrementSiteViews = async (site: Site): Promise<void> => {
+  const nextViews = (site.views || 0) + 1;
+  const sites = getSites();
+  const idx = sites.findIndex((s) => s.id === site.id);
+  if (idx >= 0) {
+    sites[idx] = { ...sites[idx], views: nextViews };
+    setItem(STORAGE_KEYS.SITES, sites);
+  }
+
+  if (isSupabaseConfigured) {
+    try {
+      await supabase.from('sites').update({ views: nextViews }).eq('id', site.id);
+    } catch {
+      // Ignore view-counter write errors when anonymous visitor lacks update rights
+    }
   }
 };
 
 export const deleteSite = (id: string): void => {
   const sites = getSites();
-  const filteredSites = sites.filter(site => site.id !== id);
+  const filteredSites = sites.filter((site) => site.id !== id);
   setItem(STORAGE_KEYS.SITES, filteredSites);
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.removeItem(`akuila_media_${id}`);
+    } catch {}
+  }
 
   if (isSupabaseConfigured) {
-    supabase.from('sites').delete().eq('id', id).then(({ error }) => {
-      if (error) console.error('⚠️ [Supabase] Gagal menghapus situs dari cloud:', error.message);
-    });
+    supabase
+      .from('sites')
+      .delete()
+      .eq('id', id)
+      .then(({ error }) => {
+        if (error) console.error('[Supabase] Failed to delete site:', error.message);
+      });
   }
 };
 
@@ -306,31 +401,78 @@ export const getPayments = (): Payment[] => {
   return getItem<Payment[]>(STORAGE_KEYS.PAYMENTS) || [];
 };
 
+export const getUserPayments = (userId: string): Payment[] => {
+  return getPayments().filter((p) => p.userId === userId);
+};
+
+export const getPaymentBySiteId = (siteId: string): Payment | undefined => {
+  const list = getPayments().filter((p) => p.siteId === siteId);
+  return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+};
+
+export const syncUserPaymentsFromCloud = async (userId: string): Promise<Payment[]> => {
+  if (!isSupabaseConfigured || typeof window === 'undefined') return getUserPayments(userId);
+  try {
+    const { data, error } = await supabase
+      .from('payments')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    if (data && !error) {
+      const cloudPayments: Payment[] = data.map((row: Record<string, any>) => ({
+        id: row.id,
+        siteId: row.site_id,
+        userId: row.user_id,
+        amount: row.amount,
+        method: row.method || 'qris',
+        status: row.status || 'pending',
+        createdAt: row.created_at || new Date().toISOString(),
+        paidAt: row.paid_at || undefined,
+      }));
+      const other = getPayments().filter((p) => p.userId !== userId);
+      setItem(STORAGE_KEYS.PAYMENTS, [...other, ...cloudPayments]);
+      return cloudPayments;
+    }
+  } catch (err) {
+    console.error('[Supabase] Failed to sync user payments:', err);
+  }
+  return getUserPayments(userId);
+};
+
 export const savePayment = (payment: Payment): void => {
   const payments = getPayments();
-  payments.push(payment);
+  const idx = payments.findIndex((p) => p.id === payment.id);
+  if (idx >= 0) payments[idx] = payment;
+  else payments.unshift(payment);
   setItem(STORAGE_KEYS.PAYMENTS, payments);
 
   if (isSupabaseConfigured) {
-    supabase.from('payments').upsert({
-      id: payment.id,
-      site_id: payment.siteId,
-      user_id: payment.userId,
-      amount: payment.amount,
-      status: payment.status,
-      method: payment.method,
-      created_at: payment.createdAt || new Date().toISOString(),
-      paid_at: payment.paidAt || null,
-    }).then(({ error }) => {
-      if (error) console.error('⚠️ [Supabase] Gagal menyimpan pembayaran:', error.message);
-    });
+    supabase
+      .from('payments')
+      .upsert({
+        id: payment.id,
+        site_id: payment.siteId,
+        user_id: payment.userId,
+        amount: payment.amount,
+        status: payment.status,
+        method: payment.method,
+        created_at: payment.createdAt || new Date().toISOString(),
+        paid_at: payment.paidAt || null,
+      })
+      .then(({ error }) => {
+        if (error) console.error('[Supabase] Failed to save payment:', error.message);
+      });
   }
 };
 
-export const updatePaymentStatus = (id: string, status: Payment['status'], paidAt?: string): void => {
+export const updatePaymentStatus = (
+  id: string,
+  status: Payment['status'],
+  paidAt?: string
+): void => {
   const payments = getPayments();
-  const payment = payments.find(p => p.id === id);
-  
+  const payment = payments.find((p) => p.id === id);
+
   if (payment) {
     payment.status = status;
     if (paidAt) {
@@ -339,19 +481,23 @@ export const updatePaymentStatus = (id: string, status: Payment['status'], paidA
     setItem(STORAGE_KEYS.PAYMENTS, payments);
 
     if (isSupabaseConfigured) {
-      supabase.from('payments').update({
-        status: status,
-        paid_at: paidAt || new Date().toISOString()
-      }).eq('id', id).then(({ error }) => {
-        if (error) console.error('⚠️ [Supabase] Gagal memperbarui status pembayaran:', error.message);
-      });
+      supabase
+        .from('payments')
+        .update({
+          status,
+          paid_at: paidAt || new Date().toISOString(),
+        })
+        .eq('id', id)
+        .then(({ error }) => {
+          if (error) console.error('[Supabase] Failed to update payment status:', error.message);
+        });
     }
   }
 };
 
 // Language operations
 export const getLanguage = (): Language => {
-  return getItem<Language>(STORAGE_KEYS.LANGUAGE) || 'en';
+  return getItem<Language>(STORAGE_KEYS.LANGUAGE) || 'id';
 };
 
 export const setLanguage = (lang: Language): void => {
@@ -374,14 +520,12 @@ export const clearDraftSite = (): void => {
 export const clearAllDraftsAndMedia = (): void => {
   if (typeof window === 'undefined') return;
   try {
-    // Clear localStorage drafts
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
       if (key && (key.startsWith('draft_') || key.startsWith('akuila_draft'))) {
         localStorage.removeItem(key);
       }
     }
-    // Clear sessionStorage media
     for (let i = sessionStorage.length - 1; i >= 0; i--) {
       const key = sessionStorage.key(i);
       if (key && (key.startsWith('media_') || key.startsWith('akuila_media_'))) {
@@ -389,6 +533,6 @@ export const clearAllDraftsAndMedia = (): void => {
       }
     }
   } catch (e) {
-    console.warn('Failed to clear drafts/media:', e);
+    console.warn('[Storage] Failed to clear drafts/media:', e);
   }
 };
