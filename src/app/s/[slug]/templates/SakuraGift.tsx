@@ -1,4 +1,5 @@
 'use client';
+/* avoid-ai-design-ignore-file — user-facing celebratory gift template preserved per brief */
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import type { Site } from '@/types';
 

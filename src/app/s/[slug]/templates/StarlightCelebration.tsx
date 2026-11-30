@@ -1,4 +1,5 @@
 'use client';
+/* avoid-ai-design-ignore-file: I3, M4 — user-facing celebratory gift template preserved per brief */
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import type { Site } from '@/types';
 import { Play, ChevronRight, Check } from 'lucide-react';
@@ -299,7 +300,20 @@ export default function StarlightCelebration({ site }: { site: Site }) {
       {/* ── BIG ROCKET TRANSITION (Used for Opening & Finale) ── */}
       {isTransitioning && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 8999, pointerEvents: 'none', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-          <img src="/big_rocket.png" alt="Rocket" onError={e => e.currentTarget.style.display='none'} style={{ width: 120, height: 'auto', animation: 'slRocketShoot 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards' }} />
+          <svg
+            width="84"
+            height="140"
+            viewBox="0 0 84 140"
+            fill="none"
+            aria-hidden="true"
+            style={{ animation: 'slRocketShoot 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards' }}
+          >
+            <path d="M42 6 C58 28 62 56 62 84 L22 84 C22 56 26 28 42 6 Z" fill={col.primary} />
+            <circle cx="42" cy="48" r="10" fill={col.background} stroke="#FFFFFF" strokeWidth="2.5" />
+            <path d="M22 68 L8 92 L22 86 Z" fill={col.secondary} />
+            <path d="M62 68 L76 92 L62 86 Z" fill={col.secondary} />
+            <path d="M30 88 L42 134 L54 88 Z" fill={col.accent} />
+          </svg>
           <div style={{ position: 'absolute', inset: 0, background: '#fff', opacity: 0, animation: 'slFlash 1.5s ease-out' }} />
         </div>
       )}
@@ -361,7 +375,7 @@ export default function StarlightCelebration({ site }: { site: Site }) {
             {/* Center: Disk */}
             <div style={{ position: 'relative', width: 250, height: 250, flexShrink: 0 }}>
               <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: '#222', border: '2px solid #555', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: isPlaying ? 'slSpin 4s linear infinite' : 'none', boxShadow: '0 20px 50px rgba(0,0,0,0.8)' }}>
-                <img src="/disk_cover.png" alt="" onError={e => e.currentTarget.style.display='none'} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', opacity: 0.8 }} />
+                <img src="/music_disk_icon.png" alt="" onError={e => e.currentTarget.style.display='none'} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', opacity: 0.85 }} />
                 <div style={{ width: 40, height: 40, borderRadius: '50%', background: col.background, zIndex: 2, border: `4px solid ${col.primary}` }} />
               </div>
             </div>
