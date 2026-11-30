@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
-import { Google_Sans_Flex } from 'next/font/google';
+import { Newsreader } from 'next/font/google';
 import localFont from 'next/font/local';
 import './globals.css';
 import ClientProviders from '@/components/ClientProviders';
 
-const googleSansFlex = Google_Sans_Flex({
+const newsreader = Newsreader({
   subsets: ['latin'],
-  variable: '--font-google-sans-flex',
+  weight: ['400', '500', '600', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-display',
   display: 'swap',
 });
 
@@ -36,12 +38,30 @@ const gilroy = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'Akuila - Platform Pembuat Micro-Site Premium',
-  description: 'Buat undangan pernikahan, kartu ucapan, dan hadiah personal digital yang indah dan interaktif. Platform SaaS micro-site builder terbaik di Indonesia.',
-  keywords: 'undangan digital, micro-site, kartu ucapan, hadiah personal, wedding invitation, QRIS',
+  title: {
+    default: 'Akuila | Studio Hadiah Digital Interaktif & Kartu QR',
+    template: '%s | Akuila',
+  },
+  description:
+    'Buat halaman hadiah digital personal dengan foto kenangan, musik latar, tautan kustom, dan kartu QR siap cetak. Bayar sekali, aktif selamanya.',
+  keywords: [
+    'hadiah digital',
+    'kado digital interaktif',
+    'micro-site kado',
+    'kartu ucapan QR code',
+    'Akuila Indonesia',
+  ],
+  openGraph: {
+    title: 'Akuila | Studio Hadiah Digital Interaktif & Kartu QR',
+    description:
+      'Buat halaman hadiah digital personal dengan foto kenangan, musik latar, tautan kustom, dan kartu QR siap cetak.',
+    type: 'website',
+    locale: 'id_ID',
+    siteName: 'Akuila',
+  },
 };
 
-/* Inline script to prevent FOUC — runs before React hydrates */
+/* Inline theme initializer to prevent flash before hydration */
 const themeInitScript = `
 (function() {
   try {
@@ -67,7 +87,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${googleSansFlex.variable} ${gilroy.variable}`} suppressHydrationWarning>
+      <body className={`${newsreader.variable} ${gilroy.variable}`} suppressHydrationWarning>
         <ClientProviders>
           {children}
         </ClientProviders>

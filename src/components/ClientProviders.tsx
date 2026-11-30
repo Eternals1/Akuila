@@ -1,12 +1,12 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import Navbar from '@/components/Navbar';
 
-/** Routes where Navbar + Footer should NOT render (standalone pages) */
 function isStandalonePage(pathname: string): boolean {
   return (
     pathname.startsWith('/s/') ||
@@ -18,8 +18,8 @@ function isStandalonePage(pathname: string): boolean {
 function Layout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const standalone = isStandalonePage(pathname);
-  const { language } = useAuth();
-  const tr = (id: string, en: string) => language === 'id' ? id : en;
+  const { language, user } = useAuth();
+  const tr = (id: string, en: string) => (language === 'id' ? id : en);
 
   if (standalone) {
     return <>{children}</>;
@@ -28,28 +28,94 @@ function Layout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Navbar />
-      <main style={{ paddingTop: '88px', minHeight: 'calc(100vh - 88px)' }}>
+      <main style={{ paddingTop: '72px', minHeight: 'calc(100vh - 72px)' }}>
         {children}
       </main>
-      <footer style={{
-        padding: '3rem 2rem',
-        textAlign: 'center',
-        background: 'var(--bg-darker)',
-        borderTop: '1px solid var(--divider)',
-        color: 'var(--text-secondary)',
-        fontFamily: 'var(--font-primary)',
-        fontSize: 'var(--text-body-sm)',
-        transition: 'background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease'
-      }}>
-        <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'center', gap: '2rem', flexWrap: 'wrap' }}>
-          <a href="/" style={{ color: 'inherit', textDecoration: 'none', transition: 'color 0.2s' }}>{tr('Beranda', 'Home')}</a>
-          <a href="/catalog" style={{ color: 'inherit', textDecoration: 'none', transition: 'color 0.2s' }}>{tr('Katalog', 'Catalog')}</a>
-          <a href="#" style={{ color: 'inherit', textDecoration: 'none', transition: 'color 0.2s' }}>{tr('Harga', 'Pricing')}</a>
-          <a href="#" style={{ color: 'inherit', textDecoration: 'none', transition: 'color 0.2s' }}>{tr('Kontak', 'Contact')}</a>
+      <footer
+        style={{
+          background: 'var(--bg-darker)',
+          borderTop: '1px solid var(--divider)',
+          color: 'var(--text-secondary)',
+          padding: '3.5rem 1.5rem 2.5rem',
+        }}
+      >
+        <div
+          style={{
+            maxWidth: '1160px',
+            margin: '0 auto',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: '2.5rem',
+            paddingBottom: '2.5rem',
+            borderBottom: '1px solid var(--divider)',
+          }}
+        >
+          <div style={{ maxWidth: '340px' }}>
+            <Link
+              href="/"
+              style={{
+                fontFamily: 'var(--font-serif)',
+                fontSize: '1.65rem',
+                fontWeight: 600,
+                fontStyle: 'italic',
+                color: 'var(--text-primary)',
+                display: 'inline-block',
+                marginBottom: '0.65rem',
+              }}
+            >
+              Akuila
+            </Link>
+            <p style={{ fontSize: 'var(--text-body-sm)', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              {tr(
+                'Studio hadiah digital interaktif dengan foto kenangan, musik latar, tautan personal, dan kartu QR siap cetak.',
+                'Interactive digital keepsake studio with photo memories, background audio, personal links, and printable QR cards.'
+              )}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', gap: '3rem', flexWrap: 'wrap', justifyContent: 'flex-start' }}>
+            <div>
+              <p style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 'var(--text-body-sm)', marginBottom: '0.75rem' }}>
+                {tr('Platform', 'Platform')}
+              </p>
+              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: 'var(--text-caption)' }}>
+                <li><Link href="/" style={{ color: 'var(--text-secondary)' }}>{tr('Beranda', 'Home')}</Link></li>
+                <li><Link href="/catalog" style={{ color: 'var(--text-secondary)' }}>{tr('Katalog Template', 'Template Catalog')}</Link></li>
+                <li><Link href="/#pricing" style={{ color: 'var(--text-secondary)' }}>{tr('Daftar Harga', 'Pricing')}</Link></li>
+                <li><Link href={user ? '/dashboard' : '/auth/login'} style={{ color: 'var(--text-secondary)' }}>{tr('Dasbor Saya', 'My Dashboard')}</Link></li>
+                {user && <li><Link href="/profile" style={{ color: 'var(--text-secondary)' }}>{tr('Akun & Tagihan', 'Account & Billing')}</Link></li>}
+              </ul>
+            </div>
+
+            <div>
+              <p style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 'var(--text-body-sm)', marginBottom: '0.75rem' }}>
+                {tr('Informasi & Legal', 'Information & Legal')}
+              </p>
+              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: 'var(--text-caption)' }}>
+                <li><Link href="/#faq" style={{ color: 'var(--text-secondary)' }}>{tr('Pertanyaan Umum', 'FAQ')}</Link></li>
+                <li><Link href="/legal/terms" style={{ color: 'var(--text-secondary)' }}>{tr('Syarat & Ketentuan', 'Terms of Service')}</Link></li>
+                <li><Link href="/legal/privacy" style={{ color: 'var(--text-secondary)' }}>{tr('Kebijakan Privasi', 'Privacy Policy')}</Link></li>
+              </ul>
+            </div>
+          </div>
         </div>
-        <p style={{ fontFamily: 'var(--font-primary)', fontSize: 'var(--text-body)', color: 'var(--text-primary)', fontWeight: 600, marginBottom: '0.5rem' }}>Akuila</p>
-        <p>{tr('Menciptakan Momen Spesial Dalam Satu Klik', 'Create Special Moments In One Click')}</p>
-        <p style={{ marginTop: '2rem', fontSize: 'var(--text-caption)', opacity: 0.7 }}>© 2026 Akuila. All rights reserved.</p>
+
+        <div
+          style={{
+            maxWidth: '1160px',
+            margin: '1.5rem auto 0',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            fontSize: 'var(--text-caption)',
+            color: 'var(--text-muted)',
+          }}
+        >
+          <span>© 2026 Akuila Indonesia. {tr('Hak cipta dilindungi.', 'All rights reserved.')}</span>
+          <span>{tr('Bayar sekali, aktif tanpa biaya bulanan.', 'One-time payment, no monthly subscriptions.')}</span>
+        </div>
       </footer>
     </>
   );
