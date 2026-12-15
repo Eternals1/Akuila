@@ -565,6 +565,10 @@
 }
 
 @media (max-width: 1024px) {
+  .heroBand {
+    overflow-x: clip;
+  }
+
   .heroTitle,
   .heroLead,
   .heroActions {
@@ -572,34 +576,38 @@
   }
 
   .fanStage {
-    padding: 0.75rem 0 0.5rem;
-    margin-inline: calc(var(--gutter-x) * -1);
-    width: calc(100% + var(--gutter-x) * 2);
-    max-width: none;
+    --fan-scale: 0.82;
+    padding: 0;
+    margin: 0.5rem auto 0.35rem;
+    width: 100%;
+    max-width: 100%;
+    height: calc(246px * var(--fan-scale));
+    align-items: center;
+    justify-content: center;
+    overflow: visible;
   }
 
   .fanTrack {
     flex-wrap: nowrap;
-    overflow-x: auto;
-    justify-content: flex-start;
-    width: 100%;
-    padding: 3.1rem var(--gutter-x) 2.15rem;
-    scroll-snap-type: x proximity;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  .fanTrack::-webkit-scrollbar {
-    display: none;
+    overflow: visible;
+    justify-content: center;
+    width: max-content;
+    padding: 0;
+    transform: scale(var(--fan-scale));
+    transform-origin: center center;
   }
 
   .fanSlot {
     flex: 0 0 auto;
-    scroll-snap-align: center;
+    margin-left: -46px;
+  }
+
+  .fanSlot:first-child {
+    margin-left: 0;
   }
 
   .fanPlate {
-    width: 172px;
+    width: 176px;
   }
 
   .floatingCursor {
@@ -623,32 +631,33 @@
   }
 }
 
+@media (max-width: 768px) {
+  .fanStage {
+    --fan-scale: 0.64;
+  }
+}
+
 @media (max-width: 640px) {
   .heroBand {
     padding: 5.4rem var(--gutter-x) 1.5rem;
   }
 
   .heroTitle {
-    margin-bottom: 1.25rem;
+    margin-bottom: 1.15rem;
   }
 
-  .fanSlot {
-    margin-left: -18px;
-  }
-
-  .fanPlate {
-    width: 148px;
-    border-radius: 1.15rem;
+  .fanStage {
+    --fan-scale: 0.5;
   }
 
   .calloutBubble {
-    top: -2.1rem;
-    font-size: 0.74rem;
-    padding: 0.28rem 0.72rem;
+    top: -2.65rem;
+    font-size: 0.98rem;
+    padding: 0.38rem 0.92rem;
   }
 
   .heroLead {
-    margin: 1.25rem auto 1.35rem;
+    margin: 1.15rem auto 1.35rem;
   }
 
   .faqBand {
@@ -690,6 +699,24 @@
   .modalSidebar {
     padding: 1.15rem;
     gap: 0.95rem;
+  }
+}
+
+@media (max-width: 440px) {
+  .fanStage {
+    --fan-scale: 0.44;
+  }
+}
+
+@media (max-width: 385px) {
+  .fanStage {
+    --fan-scale: 0.405;
+  }
+}
+
+@media (max-width: 350px) {
+  .fanStage {
+    --fan-scale: 0.36;
   }
 }
 

@@ -982,6 +982,43 @@
   overflow-x: hidden;
 }
 
+/* Eliminate white scrollbar gutter inside Mobile Preview frame & show overlay bar only on scroll */
+.floatingCanvasMobile,
+.floatingCanvasMobile * {
+  scrollbar-width: none;
+}
+
+.floatingCanvasMobile::-webkit-scrollbar,
+.floatingCanvasMobile *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+
+.mobilePreviewScrollThumb {
+  display: none;
+}
+
+.floatingCanvasMobile .mobilePreviewScrollThumb {
+  display: block;
+  position: absolute;
+  right: 5px;
+  width: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+  z-index: 120;
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+}
+
+.floatingCanvasMobile .mobilePreviewScrollThumbVisible {
+  opacity: 1;
+  transition: opacity 80ms ease-out;
+}
+
 /* 4. Mobile Editor Bottom Sheet (Hidden on Desktop > 900px) */
 .mobileBottomSheet {
   display: none;
@@ -1020,9 +1057,11 @@
     font-size: 0.78rem;
   }
 
-  /* Split Top-Bottom Layout */
+  /* Full-height canvas workspace behind overlaying 3-stop bottom sheet */
   .editorBody {
-    flex-direction: column;
+    position: relative;
+    display: block;
+    overflow: hidden;
   }
 
   .sidebarShell {
@@ -1030,87 +1069,123 @@
   }
 
   .canvasWorkspace {
-    flex: 1;
-    min-height: 190px;
+    width: 100%;
+    height: 100%;
   }
 
+  /* Hide Page 1 / Page 2 / Page 3 strip above canvas on mobile only */
   .workspacePageStrip {
-    padding: 0.5rem 0.75rem 0;
-  }
-
-  .canvasTip {
     display: none;
   }
 
   .canvasStage {
-    padding: 0.6rem 0.85rem 0.75rem;
+    height: 100%;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 0.75rem 0.9rem 0;
   }
 
+  /* Floating preview frame extends downward cleanly behind the bottom sheet */
   .floatingCanvasMobile,
   .floatingCanvasDesktop {
-    width: min(380px, 100%);
-    height: 100%;
-    border-radius: 0.8rem;
+    width: min(384px, 100%);
+    height: calc(100% + 14px);
+    border-radius: 0.9rem 0.9rem 0 0;
   }
 
-  /* Expandable / Collapsible Canva-Style Bottom Sheet */
+  /* Eliminate white scrollbar gutter inside mobile preview and all inner template layers */
+  .floatingCanvas,
+  .floatingCanvas * {
+    scrollbar-width: none;
+  }
+
+  .floatingCanvas::-webkit-scrollbar,
+  .floatingCanvas *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+    background: transparent;
+  }
+
+  .canvasViewport {
+    padding-bottom: 96px;
+  }
+
+  /* Sleek overlay scroll indicator bar shown only while scrolling mobile preview */
+  .mobilePreviewScrollThumb {
+    display: block;
+    position: absolute;
+    right: 5px;
+    width: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.58);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.42);
+    pointer-events: none;
+    z-index: 120;
+    opacity: 0;
+    transition: opacity 240ms ease-out;
+  }
+
+  .mobilePreviewScrollThumbVisible {
+    opacity: 1;
+    transition: opacity 80ms ease-out;
+  }
+
+  /* Draggable 3-Tier Canva-Style Bottom Sheet (Down / Mid / Full Top) */
   .mobileBottomSheet {
     display: flex;
     flex-direction: column;
-    flex-shrink: 0;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
     background: var(--bg-card);
     border-top: 1px solid var(--border-strong);
-    border-radius: 1.1rem 1.1rem 0 0;
+    border-radius: 1.15rem 1.15rem 0 0;
     box-shadow: 0 -10px 30px rgba(17, 17, 19, 0.14);
     z-index: 35;
     overflow: hidden;
     transition: height 280ms var(--ease-ramp);
+    will-change: height;
+  }
+
+  .mobileBottomSheetDragging {
+    transition: none !important;
   }
 
   .mobileSheetCollapsed {
-    height: 92px;
+    height: 84px;
   }
 
   .mobileSheetHalf {
-    height: 46dvh;
+    height: 48%;
   }
 
   .mobileSheetExpanded {
-    height: 68dvh;
+    height: calc(100% - 6px);
   }
 
   .mobileSheetHandleRow {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 0.38rem 0.85rem 0.2rem;
-    flex-shrink: 0;
-  }
-
-  .mobileGrabberBtn {
-    flex: 1;
-    display: flex;
-    align-items: center;
     justify-content: center;
-    padding: 0.25rem 0;
+    padding: 0.65rem 1rem 0.42rem;
+    flex-shrink: 0;
+    touch-action: none;
+    user-select: none;
+    cursor: ns-resize;
   }
 
   .mobileGrabberPill {
-    width: 38px;
-    height: 4px;
+    width: 44px;
+    height: 4.5px;
     border-radius: 999px;
     background: var(--border-strong);
+    transition: background-color 150ms ease-out;
   }
 
-  .mobileExpandBtn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    padding: 0.18rem 0.45rem;
-    border-radius: 0.4rem;
+  .mobileBottomSheetDragging .mobileGrabberPill {
+    background: var(--primary);
   }
 
   /* 3 Main Category Icons Bar at top of Mobile Bottom Sheet */
@@ -1118,7 +1193,7 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 0.35rem;
-    padding: 0.25rem 0.75rem 0.5rem;
+    padding: 0.2rem 0.75rem 0.5rem;
     border-bottom: 1px solid var(--divider);
     flex-shrink: 0;
   }

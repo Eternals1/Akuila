@@ -430,6 +430,12 @@ function CustomizeInner() {
   const [isGlobalFontOpen, setIsGlobalFontOpen] = useState<boolean>(true);
   const [isMobileGlobalFontOpen, setIsMobileGlobalFontOpen] = useState<boolean>(false);
   const [mobileSheetState, setMobileSheetState] = useState<MobileSheetState>('half');
+  const [dragSheetHeight, setDragSheetHeight] = useState<number | null>(null);
+  const [mobileScrollThumb, setMobileScrollThumb] = useState<{
+    top: number;
+    height: number;
+    visible: boolean;
+  }>({ top: 8, height: 44, visible: false });
 
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
@@ -439,6 +445,175 @@ function CustomizeInner() {
   const [draggingFieldId, setDraggingFieldId] = useState<string | null>(null);
 
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const mobileSheetRef = useRef<HTMLElement | null>(null);
+  const sheetDragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+    lastY: number;
+    lastTime: number;
+    velocityY: number;
+  } | null>(null);
+  const wheelCooldownRef = useRef<number>(0);
+  const scrollHideTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollHideTimerRef.current !== null) {
+        window.clearTimeout(scrollHideTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCanvasScrollCapture = useCallback(
+    (e: React.UIEvent<HTMLDivElement>) => {
+      if (
+        typeof window !== 'undefined' &&
+        window.innerWidth > 900 &&
+        previewDevice !== 'mobile'
+      ) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+    if (!target || typeof target.scrollHeight !== 'number') return;
+
+    const { scrollTop, scrollHeight, clientHeight } = target;
+    if (scrollHeight <= clientHeight + 4 || clientHeight <= 0) return;
+
+    const trackPad = 8;
+    const usableTrack = Math.max(40, clientHeight - trackPad * 2);
+    const ratio = clientHeight / scrollHeight;
+    const thumbHeight = Math.max(
+      30,
+      Math.min(Math.round(usableTrack * 0.78), Math.round(usableTrack * ratio))
+    );
+    const maxScroll = Math.max(1, scrollHeight - clientHeight);
+    const progress = Math.min(1, Math.max(0, scrollTop / maxScroll));
+    const thumbTop = Math.round(trackPad + progress * (usableTrack - thumbHeight));
+
+    setMobileScrollThumb({ top: thumbTop, height: thumbHeight, visible: true });
+
+    if (scrollHideTimerRef.current !== null) {
+      window.clearTimeout(scrollHideTimerRef.current);
+    }
+      scrollHideTimerRef.current = window.setTimeout(() => {
+        setMobileScrollThumb((prev) => ({ ...prev, visible: false }));
+        scrollHideTimerRef.current = null;
+      }, 720);
+    },
+    [previewDevice]
+  );
+
+  const getMobileSnapStops = useCallback(() => {
+    const bodyHeight =
+      mobileSheetRef.current?.parentElement?.clientHeight ??
+      (typeof window !== 'undefined' ? window.innerHeight - 52 : 700);
+    const down = 84;
+    const mid = Math.round(bodyHeight * 0.48);
+    const top = Math.max(mid + 80, bodyHeight - 6);
+    return { down, mid, top };
+  }, []);
+
+  const handleSheetPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
+      const fallbackMid = getMobileSnapStops().mid;
+      const currentH =
+        mobileSheetRef.current?.getBoundingClientRect().height ?? fallbackMid;
+      sheetDragRef.current = {
+        pointerId: e.pointerId,
+        startY: e.clientY,
+        startHeight: currentH,
+        lastY: e.clientY,
+        lastTime: performance.now(),
+        velocityY: 0,
+      };
+      setDragSheetHeight(currentH);
+    },
+    [getMobileSnapStops]
+  );
+
+  const handleSheetPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const drag = sheetDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+
+      const now = performance.now();
+      const dt = Math.max(1, now - drag.lastTime);
+      const instantVy = (drag.lastY - e.clientY) / dt;
+      drag.velocityY = drag.velocityY * 0.35 + instantVy * 0.65;
+      drag.lastY = e.clientY;
+      drag.lastTime = now;
+
+      const { down, top } = getMobileSnapStops();
+      const rawH = drag.startHeight + (drag.startY - e.clientY);
+      const clampedH = Math.max(down, Math.min(top, rawH));
+      setDragSheetHeight(clampedH);
+    },
+    [getMobileSnapStops]
+  );
+
+  const handleSheetPointerEnd = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const drag = sheetDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      sheetDragRef.current = null;
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {}
+
+      const movedDistance = Math.abs(e.clientY - drag.startY);
+      // Pure tap does not switch tiers; strictly follows drag/scroll gesture
+      if (movedDistance < 5) {
+        setDragSheetHeight(null);
+        return;
+      }
+
+      const { down, mid, top } = getMobileSnapStops();
+      const currentH = Math.max(
+        down,
+        Math.min(top, drag.startHeight + (drag.startY - e.clientY))
+      );
+      const projected = currentH + drag.velocityY * 165;
+
+      const distDown = Math.abs(projected - down);
+      const distMid = Math.abs(projected - mid);
+      const distTop = Math.abs(projected - top);
+
+      let nextState: MobileSheetState = 'half';
+      if (distTop <= distMid && distTop <= distDown) {
+        nextState = 'expanded';
+      } else if (distDown <= distMid && distDown <= distTop) {
+        nextState = 'collapsed';
+      } else {
+        nextState = 'half';
+      }
+
+      setDragSheetHeight(null);
+      setMobileSheetState(nextState);
+    },
+    [getMobileSnapStops]
+  );
+
+  const handleSheetHandleWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
+    if (Math.abs(e.deltaY) < 10) return;
+    const now = performance.now();
+    if (now - wheelCooldownRef.current < 220) return;
+    wheelCooldownRef.current = now;
+
+    if (e.deltaY < 0) {
+      setMobileSheetState((prev) =>
+        prev === 'collapsed' ? 'half' : 'expanded'
+      );
+    } else {
+      setMobileSheetState((prev) =>
+        prev === 'expanded' ? 'half' : 'collapsed'
+      );
+    }
+  }, []);
 
   // Ensure activePageId stays valid when templateId changes
   useEffect(() => {
@@ -1457,12 +1632,6 @@ function CustomizeInner() {
   );
   const activePageGroup = pages[activePageIndex] ?? pages[0];
 
-  const cycleMobileSheet = () => {
-    setMobileSheetState((prev) =>
-      prev === 'collapsed' ? 'half' : prev === 'half' ? 'expanded' : 'collapsed'
-    );
-  };
-
   return (
     <div className={styles.editorShell}>
       {/* Persistent Hidden File Input Pool for Instant Direct Canvas & Sidebar Uploads */}
@@ -1751,6 +1920,7 @@ function CustomizeInner() {
 
           <div className={styles.canvasStage}>
             <div
+              onScrollCapture={handleCanvasScrollCapture}
               className={`${styles.floatingCanvas} ${
                 previewDevice === 'mobile'
                   ? styles.floatingCanvasMobile
@@ -1764,51 +1934,63 @@ function CustomizeInner() {
                   editorBridge={editorBridge}
                 />
               </div>
+              <div
+                aria-hidden="true"
+                className={`${styles.mobilePreviewScrollThumb} ${
+                  mobileScrollThumb.visible
+                    ? styles.mobilePreviewScrollThumbVisible
+                    : ''
+                }`}
+                style={{
+                  top: `${mobileScrollThumb.top}px`,
+                  height: `${mobileScrollThumb.height}px`,
+                }}
+              />
             </div>
           </div>
         </main>
 
-        {/* 4. Mobile Split-Screen Expandable/Collapsible Bottom Sheet */}
+        {/* 4. Mobile Draggable 3-Tier Bottom Sheet (Down / Mid / Full Top) */}
         <section
+          ref={(el) => {
+            mobileSheetRef.current = el;
+          }}
           className={`${styles.mobileBottomSheet} ${
+            dragSheetHeight !== null ? styles.mobileBottomSheetDragging : ''
+          } ${
             mobileSheetState === 'collapsed'
               ? styles.mobileSheetCollapsed
               : mobileSheetState === 'expanded'
               ? styles.mobileSheetExpanded
               : styles.mobileSheetHalf
           }`}
+          style={
+            dragSheetHeight !== null
+              ? { height: `${Math.round(dragSheetHeight)}px` }
+              : undefined
+          }
           aria-label={tr('Panel edit seluler', 'Mobile edit sheet')}
         >
-          <div className={styles.mobileSheetHandleRow}>
-            <button
-              type="button"
-              className={styles.mobileGrabberBtn}
-              onClick={cycleMobileSheet}
-              aria-label={tr('Ubah tinggi panel edit', 'Toggle edit sheet height')}
-            >
-              <span className={styles.mobileGrabberPill} />
-            </button>
-            <button
-              type="button"
-              className={styles.mobileExpandBtn}
-              onClick={() =>
-                setMobileSheetState((prev) =>
-                  prev === 'collapsed' ? 'half' : 'collapsed'
-                )
-              }
-            >
-              {mobileSheetState === 'collapsed' ? (
-                <>
-                  <ChevronUp size={14} strokeWidth={2} />
-                  <span>{tr('Buka', 'Open')}</span>
-                </>
-              ) : (
-                <>
-                  <ChevronDown size={14} strokeWidth={2} />
-                  <span>{tr('Tutup', 'Minimize')}</span>
-                </>
-              )}
-            </button>
+          <div
+            className={styles.mobileSheetHandleRow}
+            onPointerDown={handleSheetPointerDown}
+            onPointerMove={handleSheetPointerMove}
+            onPointerUp={handleSheetPointerEnd}
+            onPointerCancel={handleSheetPointerEnd}
+            onWheel={handleSheetHandleWheel}
+            role="slider"
+            aria-label={tr('Geser panel edit atas atau bawah', 'Drag edit sheet up or down')}
+            aria-valuemin={1}
+            aria-valuemax={3}
+            aria-valuenow={
+              mobileSheetState === 'collapsed'
+                ? 1
+                : mobileSheetState === 'half'
+                ? 2
+                : 3
+            }
+          >
+            <span className={styles.mobileGrabberPill} />
           </div>
 
           {/* 3 Main Category Icons */}
@@ -1833,91 +2015,89 @@ function CustomizeInner() {
             ))}
           </div>
 
-          {mobileSheetState !== 'collapsed' && (
-            <div className={styles.mobileSheetScroll}>
-              {activeSection === 'content' && activePageGroup && (
-                <div>
-                  {/* Dynamically synced to currently active Page */}
-                  <div className={styles.mobileActivePageHeader}>
-                    <span className={styles.mobileActivePageName}>
-                      {activePageGroup.title[language]}
-                    </span>
-                    <div className={styles.mobilePageStepBtns}>
-                      <button
-                        type="button"
-                        className={styles.mobilePageStepBtn}
-                        disabled={activePageIndex <= 0}
-                        onClick={() => {
-                          const prevPage = pages[activePageIndex - 1];
-                          if (prevPage) setActivePageId(prevPage.id);
-                        }}
-                        aria-label={tr('Halaman sebelumnya', 'Previous page')}
-                      >
-                        <ChevronLeft size={15} strokeWidth={2} />
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.mobilePageStepBtn}
-                        disabled={activePageIndex >= pages.length - 1}
-                        onClick={() => {
-                          const nextPage = pages[activePageIndex + 1];
-                          if (nextPage) setActivePageId(nextPage.id);
-                        }}
-                        aria-label={tr('Halaman berikutnya', 'Next page')}
-                      >
-                        <ChevronRight size={15} strokeWidth={2} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Collapsible Global Font dropdown on mobile */}
-                  <div className={styles.globalFontCard} style={{ marginBottom: '0.75rem' }}>
+          <div className={styles.mobileSheetScroll}>
+            {activeSection === 'content' && activePageGroup && (
+              <div>
+                {/* Dynamically synced to currently active Page */}
+                <div className={styles.mobileActivePageHeader}>
+                  <span className={styles.mobileActivePageName}>
+                    {activePageGroup.title[language]}
+                  </span>
+                  <div className={styles.mobilePageStepBtns}>
                     <button
                       type="button"
-                      className={styles.globalFontHeader}
-                      onClick={() => setIsMobileGlobalFontOpen((o) => !o)}
+                      className={styles.mobilePageStepBtn}
+                      disabled={activePageIndex <= 0}
+                      onClick={() => {
+                        const prevPage = pages[activePageIndex - 1];
+                        if (prevPage) setActivePageId(prevPage.id);
+                      }}
+                      aria-label={tr('Halaman sebelumnya', 'Previous page')}
                     >
-                      <span className={styles.globalFontHeaderLeft}>
-                        <span className={styles.globalFontIcon}>
-                          <Type size={14} strokeWidth={2} />
-                        </span>
-                        <span>
-                          <span className={styles.globalFontTitle}>
-                            {tr('Tipografi Global', 'Global Typography')}
-                          </span>
-                          <span className={styles.globalFontSub}>{globalFontValue}</span>
-                        </span>
-                      </span>
-                      {isMobileGlobalFontOpen ? (
-                        <ChevronUp size={15} strokeWidth={1.85} />
-                      ) : (
-                        <ChevronDown size={15} strokeWidth={1.85} />
-                      )}
+                      <ChevronLeft size={15} strokeWidth={2} />
                     </button>
-                    {isMobileGlobalFontOpen && (
-                      <div className={styles.globalFontBody}>
-                        <FontDropdown
-                          value={globalFontValue}
-                          onChange={(v) => handleChange('fontFamily', v)}
-                          large
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Active Page's Collapsible Subsections */}
-                  <div>
-                    {activePageGroup.subsections.map((sub) =>
-                      renderSubsectionAccordion(activePageGroup.id, sub)
-                    )}
+                    <button
+                      type="button"
+                      className={styles.mobilePageStepBtn}
+                      disabled={activePageIndex >= pages.length - 1}
+                      onClick={() => {
+                        const nextPage = pages[activePageIndex + 1];
+                        if (nextPage) setActivePageId(nextPage.id);
+                      }}
+                      aria-label={tr('Halaman berikutnya', 'Next page')}
+                    >
+                      <ChevronRight size={15} strokeWidth={2} />
+                    </button>
                   </div>
                 </div>
-              )}
 
-              {activeSection === 'qr' && renderQrControls()}
-              {activeSection === 'link' && renderLinkAndSaveControls()}
-            </div>
-          )}
+                {/* Collapsible Global Font dropdown on mobile */}
+                <div className={styles.globalFontCard} style={{ marginBottom: '0.75rem' }}>
+                  <button
+                    type="button"
+                    className={styles.globalFontHeader}
+                    onClick={() => setIsMobileGlobalFontOpen((o) => !o)}
+                  >
+                    <span className={styles.globalFontHeaderLeft}>
+                      <span className={styles.globalFontIcon}>
+                        <Type size={14} strokeWidth={2} />
+                      </span>
+                      <span>
+                        <span className={styles.globalFontTitle}>
+                          {tr('Tipografi Global', 'Global Typography')}
+                        </span>
+                        <span className={styles.globalFontSub}>{globalFontValue}</span>
+                      </span>
+                    </span>
+                    {isMobileGlobalFontOpen ? (
+                      <ChevronUp size={15} strokeWidth={1.85} />
+                    ) : (
+                      <ChevronDown size={15} strokeWidth={1.85} />
+                    )}
+                  </button>
+                  {isMobileGlobalFontOpen && (
+                    <div className={styles.globalFontBody}>
+                      <FontDropdown
+                        value={globalFontValue}
+                        onChange={(v) => handleChange('fontFamily', v)}
+                        large
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Active Page's Collapsible Subsections */}
+                <div>
+                  {activePageGroup.subsections.map((sub) =>
+                    renderSubsectionAccordion(activePageGroup.id, sub)
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeSection === 'qr' && renderQrControls()}
+            {activeSection === 'link' && renderLinkAndSaveControls()}
+          </div>
         </section>
       </div>
     </div>
