@@ -112,29 +112,15 @@ export default function PreviewPage({ params }: { params: Promise<{ siteId: stri
         </button>
       </header>
 
-      <div className={`${styles.stage} ${!isMobile ? styles.stageFull : ''}`}>
-        {isMobile ? (
-          <div className={styles.mobileFrame}>
-            <div className={styles.mobileNotch}>
-              <div className={styles.mobileNotchBar} />
-            </div>
-            <iframe
-              key={`${siteId}-mobile`}
-              src={`/s/${site.slug}?preview=1`}
-              className={styles.iframe}
-              title="Pratinjau Mobile"
-            />
-          </div>
-        ) : (
-          <div className={styles.desktopFrame}>
-            <iframe
-              key={`${siteId}-desktop`}
-              src={`/s/${site.slug}?preview=1`}
-              className={styles.iframe}
-              title="Pratinjau Desktop"
-            />
-          </div>
-        )}
+      <div className={styles.stage}>
+        <div className={isMobile ? styles.mobileCanvas : styles.desktopCanvas}>
+          <iframe
+            key={`${siteId}-${device}`}
+            src={`/s/${site.slug}?preview=1`}
+            className={styles.iframe}
+            title={isMobile ? 'Pratinjau Mobile' : 'Pratinjau Desktop'}
+          />
+        </div>
       </div>
 
       <footer className={styles.bottomBar}>

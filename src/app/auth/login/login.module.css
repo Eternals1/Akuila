@@ -21,11 +21,12 @@
 }
 
 .brand {
-  font-family: var(--font-serif);
-  font-size: 1.65rem;
+  font-family: var(--font-primary);
+  font-size: 1.45rem;
   font-weight: 600;
-  font-style: italic;
-  color: var(--primary);
+  font-style: normal;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
   display: inline-block;
   margin-bottom: 0.75rem;
 }

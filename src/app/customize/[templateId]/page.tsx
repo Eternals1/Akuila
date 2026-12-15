@@ -5,6 +5,7 @@ import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import {
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Circle,
   Diamond,
@@ -14,13 +15,12 @@ import {
   Link2,
   Monitor,
   Music,
-  Palette,
   PenLine,
   QrCode,
   Save,
   Smartphone,
   Square,
-  X,
+  Type,
 } from 'lucide-react';
 import styles from './customize.module.css';
 import { useAuth } from '@/contexts/AuthContext';
@@ -28,98 +28,43 @@ import { getTemplateById } from '@/data/templates';
 import type { TemplateField } from '@/data/templates';
 import SakuraGift from '@/app/s/[slug]/templates/SakuraGift';
 import StarlightCelebration from '@/app/s/[slug]/templates/StarlightCelebration';
+import ShapedQrCode from '@/components/ShapedQrCode';
+import { QR_SHAPE_OPTIONS, type QrShapeId } from '@/lib/shapedQr';
+import {
+  getTemplateEditorPages,
+  type EditorPageGroup,
+  type EditorSubsectionGroup,
+} from '@/lib/templatePages';
+import type { TemplateEditorBridge } from '@/components/CanvasEditable';
 import * as storage from '@/lib/storage';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { compressImageFile } from '@/lib/imageCompression';
 import { getDisplayHost } from '@/lib/siteUrl';
 import type { Site } from '@/types';
 
-const QR_SHAPES = [
-  { id: 'square', label: 'Kotak' },
-  { id: 'rounded', label: 'Bulat' },
-  { id: 'heart', label: 'Hati' },
-  { id: 'star', label: 'Bintang' },
-  { id: 'diamond', label: 'Berlian' },
-  { id: 'circle', label: 'Lingkaran' },
-] as const;
-
-type QrShapeId = (typeof QR_SHAPES)[number]['id'];
-
-const SHAPE_CLIP_PATHS: Record<QrShapeId, string> = {
-  square: 'M0,0 H200 V200 H0 Z',
-  rounded: 'M20,0 H180 Q200,0 200,20 V180 Q200,200 180,200 H20 Q0,200 0,180 V20 Q0,0 20,0 Z',
-  heart: 'M100,180 C60,160 0,130 0,80 C0,50 20,30 50,30 C65,30 80,38 100,55 C120,38 135,30 150,30 C180,30 200,50 200,80 C200,130 140,160 100,180 Z',
-  star: 'M100,10 L122,72 L190,72 L133,110 L155,172 L100,135 L45,172 L67,110 L10,72 L78,72 Z',
-  diamond: 'M100,5 L195,100 L100,195 L5,100 Z',
-  circle: 'M100,0 A100,100 0 1,1 100,200 A100,100 0 1,1 100,0 Z',
-};
+const DEFAULT_QR_FG = '#141416';
+const DEFAULT_QR_BG = '#FFFFFF';
 
 function ShapeIcon({ id }: { id: QrShapeId }) {
-  if (id === 'heart') return <Heart size={16} strokeWidth={1.75} />;
-  if (id === 'diamond') return <Diamond size={16} strokeWidth={1.75} />;
-  if (id === 'circle') return <Circle size={16} strokeWidth={1.75} />;
+  if (id === 'heart') return <Heart size={16} strokeWidth={1.8} />;
+  if (id === 'diamond') return <Diamond size={16} strokeWidth={1.8} />;
+  if (id === 'circle') return <Circle size={16} strokeWidth={1.8} />;
   if (id === 'star') {
     return (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
       </svg>
     );
   }
-  return <Square size={16} strokeWidth={1.75} rx={id === 'rounded' ? 4 : 0} />;
+  return <Square size={16} strokeWidth={1.8} rx={id === 'rounded' ? 4 : 0} />;
 }
 
-function QrPreview({ text, shape, fg, bg }: { text: string; shape: QrShapeId; fg: string; bg: string }) {
-  const [svgDataUrl, setSvgDataUrl] = useState<string>('');
-
-  useEffect(() => {
-    const size = 200;
-    const modules = 21;
-    const cell = size / modules;
-    let hash = 0;
-    for (let i = 0; i < text.length; i++) hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
-
-    let rects = '';
-    for (let r = 0; r < modules; r++) {
-      for (let c = 0; c < modules; c++) {
-        const isFinderTL = r < 7 && c < 7;
-        const isFinderTR = r < 7 && c >= modules - 7;
-        const isFinderBL = r >= modules - 7 && c < 7;
-        const isFinderInner =
-          (r >= 2 && r <= 4 && c >= 2 && c <= 4) ||
-          (r >= 2 && r <= 4 && c >= modules - 5 && c <= modules - 3) ||
-          (r >= modules - 5 && r <= modules - 3 && c >= 2 && c <= 4);
-        const isBorderOuter = isFinderTL || isFinderTR || isFinderBL;
-        const filled =
-          isFinderInner || isBorderOuter
-            ? !(r >= 1 && r <= 5 && c >= 1 && c <= 5 && !isFinderInner && !(r === 0 || r === 6 || c === 0 || c === 6))
-            : Math.abs(hash + r * 31 + c * 17) % 3 !== 0;
-
-        if (filled) {
-          const x = c * cell;
-          const y = r * cell;
-          const rx = shape === 'square' ? 0 : cell * 0.25;
-          rects += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cell.toFixed(1)}" height="${cell.toFixed(1)}" rx="${rx.toFixed(1)}" fill="${fg}"/>`;
-        }
-      }
-    }
-
-    const clipId = `qr-clip-${shape}`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
-      <defs><clipPath id="${clipId}"><path d="${SHAPE_CLIP_PATHS[shape]}"/></clipPath></defs>
-      <rect width="200" height="200" fill="${bg}" rx="4"/>
-      <g clip-path="url(#${clipId})">${rects}</g>
-    </svg>`;
-
-    setSvgDataUrl(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
-  }, [text, shape, fg, bg]);
-
-  if (!svgDataUrl) {
-    return <div style={{ width: 190, height: 190, background: 'var(--bg-section-alt)', borderRadius: 8 }} />;
-  }
-  return <img src={svgDataUrl} alt="QR Preview" style={{ width: 190, height: 190, borderRadius: 8 }} />;
-}
-
-function buildMockSite(templateId: string, formData: Record<string, any>, fieldFonts: Record<string, string>): Site {
+function buildMockSite(
+  templateId: string,
+  formData: Record<string, any>,
+  fieldFonts: Record<string, string>,
+  qrShape: QrShapeId
+): Site {
   const template = getTemplateById(templateId);
   const schemeIdx = typeof formData.colorScheme === 'number' ? formData.colorScheme : 0;
   const scheme = template?.colorSchemes[schemeIdx] ?? {
@@ -138,10 +83,10 @@ function buildMockSite(templateId: string, formData: Record<string, any>, fieldF
     colorScheme: scheme,
     font: formData.fontFamily ?? 'Gilroy',
     qrConfig: {
-      shape: formData.qrShape ?? 'rounded',
-      foreground: formData.qrFg ?? '#141416',
-      background: formData.qrBg ?? '#FFFFFF',
-      cornerColor: formData.qrFg ?? '#141416',
+      shape: qrShape,
+      foreground: DEFAULT_QR_FG,
+      background: DEFAULT_QR_BG,
+      cornerColor: DEFAULT_QR_FG,
     },
     status: 'published',
     views: 0,
@@ -149,18 +94,30 @@ function buildMockSite(templateId: string, formData: Record<string, any>, fieldF
   };
 }
 
-function LiveTemplatePreview({ templateId, site }: { templateId: string; site: Site }) {
-  if (templateId === 'sakura-gift') return <SakuraGift site={site} />;
-  if (templateId === 'starlight-celebration') return <StarlightCelebration site={site} />;
+function LiveTemplatePreview({
+  templateId,
+  site,
+  editorBridge,
+}: {
+  templateId: string;
+  site: Site;
+  editorBridge: TemplateEditorBridge;
+}) {
+  if (templateId === 'sakura-gift') {
+    return <SakuraGift site={site} editorBridge={editorBridge} />;
+  }
+  if (templateId === 'starlight-celebration') {
+    return <StarlightCelebration site={site} editorBridge={editorBridge} />;
+  }
   const col = site.colorScheme;
   const c = site.customization;
   return (
     <div
       style={{
-        minHeight: '100vh',
+        minHeight: '100%',
         background: col.background,
         color: col.text,
-        fontFamily: `'${site.font}', sans-serif`,
+        fontFamily: `"${site.font}", sans-serif`,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -176,10 +133,13 @@ function LiveTemplatePreview({ templateId, site }: { templateId: string; site: S
   );
 }
 
-const isUploadedMedia = (val: any): boolean =>
+const isUploadedMedia = (val: unknown): val is string =>
   typeof val === 'string' &&
   val.length > 0 &&
-  (val.startsWith('data:') || val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/'));
+  (val.startsWith('data:') ||
+    val.startsWith('http://') ||
+    val.startsWith('https://') ||
+    val.startsWith('/'));
 
 const FONT_OPTIONS = [
   { label: 'Gilroy (Default)', value: 'Gilroy' },
@@ -201,7 +161,27 @@ const FONT_OPTIONS = [
   { label: 'Comfortaa', value: 'Comfortaa' },
 ];
 
-function FontDropdown({ value, onChange, label }: { value: string; onChange: (v: string) => void; label?: string }) {
+interface FontDropdownProps {
+  value: string;
+  onChange: (v: string) => void;
+  large?: boolean;
+  allowGlobalReset?: boolean;
+  isOverridden?: boolean;
+  globalFontValue?: string;
+  resetLabel?: string;
+  onResetGlobal?: () => void;
+}
+
+function FontDropdown({
+  value,
+  onChange,
+  large = false,
+  allowGlobalReset = false,
+  isOverridden = false,
+  globalFontValue = 'Gilroy',
+  resetLabel,
+  onResetGlobal,
+}: FontDropdownProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -214,85 +194,68 @@ function FontDropdown({ value, onChange, label }: { value: string; onChange: (v:
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
 
-  useEffect(() => {
-    const toLoad = FONT_OPTIONS.map((f) => f.value).filter((f) => f !== 'Gilroy');
-    const params = toLoad.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400`).join('&');
-    const id = 'akuila-fontdropdown-preview';
-    if (!document.getElementById(id)) {
-      const link = document.createElement('link');
-      link.id = id;
-      link.rel = 'stylesheet';
-      link.href = `https://fonts.googleapis.com/css2?${params}&display=swap`;
-      document.head.appendChild(link);
-    }
-  }, []);
-
-  const current = FONT_OPTIONS.find((f) => f.value === value) ?? FONT_OPTIONS[0];
+  const current = FONT_OPTIONS.find((f) => f.value === value) ?? {
+    label: value,
+    value,
+  };
 
   return (
-    <div style={{ marginBottom: label ? '1.25rem' : '0', position: 'relative' }} ref={ref}>
-      {label && <label className={styles.label}>{label}</label>}
+    <div className={styles.fontDropdownRoot} ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: 'var(--bg-input)',
-          border: '1px solid var(--border-strong)',
-          borderRadius: 'var(--radius-sm)',
-          padding: '0.55rem 0.85rem',
-          color: 'var(--text-primary)',
-          fontFamily: `'${current.value}', var(--font-primary)`,
-          fontSize: '0.9rem',
-        }}
+        className={`${styles.fontDropdownTrigger} ${
+          large ? styles.fontDropdownTriggerLarge : ''
+        }`}
+        style={{ fontFamily: `"${current.value}", var(--font-primary)` }}
+        title={current.label}
       >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{current.label}</span>
-        {open ? <ChevronUp size={15} strokeWidth={1.75} /> : <ChevronDown size={15} strokeWidth={1.75} />}
+        <span className={styles.fontDropdownLabel}>
+          {allowGlobalReset && !isOverridden ? `${current.value} (Global)` : current.label}
+        </span>
+        {open ? (
+          <ChevronUp size={14} strokeWidth={1.85} />
+        ) : (
+          <ChevronDown size={14} strokeWidth={1.85} />
+        )}
       </button>
 
       {open && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            left: 0,
-            right: 0,
-            zIndex: 999,
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-strong)',
-            borderRadius: 'var(--radius-sm)',
-            overflowY: 'auto',
-            maxHeight: 260,
-            boxShadow: 'var(--shadow-md)',
-          }}
-        >
-          {FONT_OPTIONS.map((opt) => (
+        <div className={styles.fontDropdownMenu}>
+          {allowGlobalReset && onResetGlobal && (
             <button
-              key={opt.value}
               type="button"
               onClick={() => {
-                onChange(opt.value);
+                onResetGlobal();
                 setOpen(false);
               }}
-              style={{
-                width: '100%',
-                display: 'block',
-                padding: '0.55rem 0.85rem',
-                background: opt.value === value ? 'var(--primary-soft)' : 'transparent',
-                border: 'none',
-                borderBottom: '1px solid var(--divider)',
-                color: opt.value === value ? 'var(--primary)' : 'var(--text-primary)',
-                textAlign: 'left',
-                fontFamily: `'${opt.value}', var(--font-primary)`,
-                fontSize: '0.9rem',
-              }}
+              className={`${styles.fontDropdownOption} ${
+                !isOverridden ? styles.fontDropdownOptionActive : ''
+              }`}
+              style={{ fontFamily: `"${globalFontValue}", var(--font-primary)` }}
             >
-              {opt.label}
+              {resetLabel ?? `Global (${globalFontValue})`}
             </button>
-          ))}
+          )}
+          {FONT_OPTIONS.map((opt) => {
+            const active = allowGlobalReset ? isOverridden && opt.value === value : opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={`${styles.fontDropdownOption} ${
+                  active ? styles.fontDropdownOptionActive : ''
+                }`}
+                style={{ fontFamily: `"${opt.value}", var(--font-primary)` }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
@@ -304,14 +267,17 @@ function SlugInput({
   onChange,
   userId,
   editingSiteId,
+  language,
 }: {
   value: string;
   onChange: (v: string) => void;
   userId: string;
   editingSiteId: string | null;
+  language: 'id' | 'en';
 }) {
   const [status, setStatus] = useState<'idle' | 'ok' | 'taken' | 'invalid'>('idle');
   const displayHost = getDisplayHost();
+  const tr = (id: string, en: string) => (language === 'id' ? id : en);
 
   useEffect(() => {
     let mounted = true;
@@ -340,7 +306,7 @@ function SlugInput({
       } else {
         setStatus('ok');
       }
-    }, 350);
+    }, 320);
 
     return () => {
       mounted = false;
@@ -350,19 +316,35 @@ function SlugInput({
 
   const statusText: Record<string, { text: string; color: string }> = {
     idle: { text: '', color: 'var(--text-muted)' },
-    ok: { text: 'Tautan tersedia', color: 'var(--success)' },
-    taken: { text: 'Tautan sudah dipakai pengguna lain', color: 'var(--error)' },
-    invalid: { text: 'Minimal 3 karakter (huruf kecil, angka, atau strip)', color: 'var(--warning)' },
+    ok: {
+      text: tr('Tautan tersedia', 'Link is available'),
+      color: 'var(--success)',
+    },
+    taken: {
+      text: tr('Tautan sudah dipakai pengguna lain', 'Link is already taken'),
+      color: 'var(--error)',
+    },
+    invalid: {
+      text: tr(
+        'Minimal 3 karakter (huruf kecil, angka, atau strip)',
+        'Minimum 3 characters (lowercase letters, numbers, or hyphens)'
+      ),
+      color: 'var(--warning)',
+    },
   };
 
   return (
-    <div className={styles.fieldBlock}>
+    <div className={styles.slugFieldWrap}>
       <label className={styles.label} htmlFor="custom-slug-input">
-        URL Hadiah Anda <span className={styles.requiredMark}>*</span>
+        {tr('URL Hadiah Anda', 'Your Gift URL')}
       </label>
       <div
         className={`${styles.slugBox} ${
-          status === 'ok' ? styles.slugBoxOk : status === 'taken' ? styles.slugBoxTaken : ''
+          status === 'ok'
+            ? styles.slugBoxOk
+            : status === 'taken'
+            ? styles.slugBoxTaken
+            : ''
         }`}
       >
         <span className={styles.slugPrefix}>{displayHost}/s/</span>
@@ -372,18 +354,28 @@ function SlugInput({
           className={styles.slugInput}
           value={value}
           onChange={(e) => onChange(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-          placeholder="nama-tautan-anda"
+          placeholder={tr('nama-tautan-anda', 'your-custom-link')}
           maxLength={40}
         />
       </div>
       {statusText[status].text && (
-        <p style={{ margin: '0.35rem 0 0', fontSize: 'var(--text-tag)', color: statusText[status].color, fontWeight: 600 }}>
+        <p
+          style={{
+            margin: '0.35rem 0 0',
+            fontSize: '0.75rem',
+            color: statusText[status].color,
+            fontWeight: 600,
+          }}
+        >
           {statusText[status].text}
         </p>
       )}
     </div>
   );
 }
+
+type EditorTabId = 'content' | 'qr' | 'link';
+type MobileSheetState = 'collapsed' | 'half' | 'expanded';
 
 function CustomizeInner() {
   const router = useRouter();
@@ -394,36 +386,111 @@ function CustomizeInner() {
   const { user, loading, language } = useAuth();
 
   const template = getTemplateById(templateId);
-  const fields: TemplateField[] = template?.fields ?? [];
+  const fields: TemplateField[] = useMemo(() => template?.fields ?? [], [template]);
+
+  const pages: EditorPageGroup[] = useMemo(
+    () => getTemplateEditorPages(templateId, fields),
+    [templateId, fields]
+  );
+
+  const fieldsById = useMemo(() => {
+    const map = new Map<string, TemplateField>();
+    fields.forEach((f) => map.set(f.id, f));
+    return map;
+  }, [fields]);
+
+  const fieldLocationMap = useMemo(() => {
+    const map = new Map<string, { pageId: string; subId: string; slideIndex?: number }>();
+    pages.forEach((p) => {
+      p.subsections.forEach((sub) => {
+        sub.fieldIds.forEach((fid) => {
+          map.set(fid, { pageId: p.id, subId: sub.id, slideIndex: sub.slideIndex });
+        });
+      });
+    });
+    return map;
+  }, [pages]);
 
   const [existingSiteRecord, setExistingSiteRecord] = useState<Site | null>(null);
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [fieldFonts, setFieldFonts] = useState<Record<string, string>>({});
   const [slug, setSlug] = useState('');
   const [qrShape, setQrShape] = useState<QrShapeId>('rounded');
-  const [qrFg, setQrFg] = useState('#141416');
-  const [qrBg, setQrBg] = useState('#FFFFFF');
+
   const [previewDevice, setPreviewDevice] = useState<'mobile' | 'desktop'>('mobile');
-  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [activeSection, setActiveSection] = useState<EditorTabId>('content');
+
+  const [activePageId, setActivePageId] = useState<string>(() => pages[0]?.id ?? 'intro');
+  const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0);
+  const [openPages, setOpenPages] = useState<Record<string, boolean>>(() =>
+    pages[0] ? { [pages[0].id]: true } : {}
+  );
+  const [openSubsections, setOpenSubsections] = useState<Record<string, boolean>>({});
+  const [isGlobalFontOpen, setIsGlobalFontOpen] = useState<boolean>(true);
+  const [isMobileGlobalFontOpen, setIsMobileGlobalFontOpen] = useState<boolean>(false);
+  const [mobileSheetState, setMobileSheetState] = useState<MobileSheetState>('half');
+
+  const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
+  const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
+
   const [saving, setSaving] = useState(false);
   const [uploadingField, setUploadingField] = useState<string | null>(null);
-  const [activeSection, setActiveSection] = useState<'content' | 'design' | 'link'>('content');
+  const [draggingFieldId, setDraggingFieldId] = useState<string | null>(null);
 
-  // Dynamic Google Fonts loader for user-selected typography
+  const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  // Ensure activePageId stays valid when templateId changes
+  useEffect(() => {
+    if (pages.length > 0 && !pages.some((p) => p.id === activePageId)) {
+      setActivePageId(pages[0].id);
+      setOpenPages({ [pages[0].id]: true });
+    }
+  }, [pages, activePageId]);
+
+  // Preload all Google Fonts weights once so both dropdowns & canvas overrides render immediately
+  useEffect(() => {
+    const toLoad = FONT_OPTIONS.map((f) => f.value).filter((f) => f !== 'Gilroy');
+    const paramsStr = toLoad
+      .map(
+        (f) =>
+          `family=${encodeURIComponent(f).replace(/%20/g, '+')}:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400`
+      )
+      .join('&');
+    const id = 'akuila-editor-all-fonts';
+    if (!document.getElementById(id) && paramsStr) {
+      const link = document.createElement('link');
+      link.id = id;
+      link.rel = 'stylesheet';
+      link.href = `https://fonts.googleapis.com/css2?${paramsStr}&display=swap`;
+      document.head.appendChild(link);
+    }
+  }, []);
+
+  // Also load any custom font stored in an existing site not in FONT_OPTIONS
   useEffect(() => {
     const fontsInUse = new Set<string>();
     const globalFont = formData.fontFamily ?? 'Gilroy';
     fontsInUse.add(globalFont);
-    Object.values(fieldFonts).forEach((f) => fontsInUse.add(f));
+    Object.values(fieldFonts).forEach((f) => {
+      if (f) fontsInUse.add(f);
+    });
 
-    const familyParams = Array.from(fontsInUse)
-      .filter((f) => !['serif', 'sans-serif', 'monospace', 'Gilroy', 'Outfit'].includes(f))
-      .map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:ital,wght@0,300;0,400;0,600;0,700;1,400`)
+    const extraFonts = Array.from(fontsInUse).filter(
+      (f) =>
+        !['serif', 'sans-serif', 'monospace', 'Gilroy', 'Outfit'].includes(f) &&
+        !FONT_OPTIONS.some((opt) => opt.value === f)
+    );
+    if (extraFonts.length === 0) return;
+
+    const familyParams = extraFonts
+      .map(
+        (f) =>
+          `family=${encodeURIComponent(f).replace(/%20/g, '+')}:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400`
+      )
       .join('&');
 
-    if (!familyParams) return;
-
-    const linkId = 'akuila-dynamic-fonts';
+    const linkId = 'akuila-dynamic-extra-fonts';
     let link = document.getElementById(linkId) as HTMLLinkElement | null;
     if (!link) {
       link = document.createElement('link');
@@ -437,7 +504,9 @@ function CustomizeInner() {
   // Auth guard
   useEffect(() => {
     if (!loading && !user) {
-      const target = editSiteId ? `/customize/${templateId}?siteId=${editSiteId}` : `/customize/${templateId}`;
+      const target = editSiteId
+        ? `/customize/${templateId}?siteId=${editSiteId}`
+        : `/customize/${templateId}`;
       router.push(`/auth/login?next=${encodeURIComponent(target)}`);
     }
   }, [user, loading, router, templateId, editSiteId]);
@@ -465,17 +534,19 @@ function CustomizeInner() {
             (s) => s.primary.toLowerCase() === found!.colorScheme?.primary?.toLowerCase()
           );
           Object.assign(initial, custom, {
-            colorScheme: matchedSchemeIdx !== undefined && matchedSchemeIdx >= 0 ? matchedSchemeIdx : 0,
+            colorScheme:
+              matchedSchemeIdx !== undefined && matchedSchemeIdx >= 0 ? matchedSchemeIdx : 0,
             fontFamily: found.font || 'Gilroy',
           });
           setFormData(initial);
           setSlug(found.slug);
           setFieldFonts((custom.fieldFonts as Record<string, string>) || {});
-          if (found.qrConfig?.shape && QR_SHAPES.some((s) => s.id === found!.qrConfig.shape)) {
+          if (
+            found.qrConfig?.shape &&
+            QR_SHAPE_OPTIONS.some((s) => s.id === found!.qrConfig.shape)
+          ) {
             setQrShape(found.qrConfig.shape as QrShapeId);
           }
-          if (found.qrConfig?.foreground) setQrFg(found.qrConfig.foreground);
-          if (found.qrConfig?.background) setQrBg(found.qrConfig.background);
           return;
         }
       }
@@ -489,13 +560,18 @@ function CustomizeInner() {
             sessionStorage.removeItem(`media_${templateId}`);
           } else {
             Object.keys(saved).forEach((k) => {
-              if (saved[k] === '__base64_photo__' || saved[k] === '__base64_audio__') delete saved[k];
+              if (saved[k] === '__base64_photo__' || saved[k] === '__base64_audio__') {
+                delete saved[k];
+              }
             });
             Object.assign(initial, saved);
             if (saved.slug) setSlug(saved.slug);
-            if (saved.qrShape) setQrShape(saved.qrShape as QrShapeId);
-            if (saved.qrFg) setQrFg(saved.qrFg);
-            if (saved.qrBg) setQrBg(saved.qrBg);
+            if (
+              saved.qrShape &&
+              QR_SHAPE_OPTIONS.some((s) => s.id === saved.qrShape)
+            ) {
+              setQrShape(saved.qrShape as QrShapeId);
+            }
             if (saved.fieldFonts) setFieldFonts(saved.fieldFonts);
           }
         }
@@ -511,14 +587,21 @@ function CustomizeInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [templateId, editSiteId, user?.id]);
 
-  // Auto-save local draft (only for new drafts, never overwrites draft when editing existing site)
+  // Auto-save local draft for new sites
   useEffect(() => {
     if (editSiteId || Object.keys(formData).length === 0) return;
     const timer = setTimeout(() => {
-      const toSave: Record<string, any> = { ...formData, slug, qrShape, qrFg, qrBg, fieldFonts, userId: user?.id };
+      const toSave: Record<string, any> = {
+        ...formData,
+        slug,
+        qrShape,
+        fieldFonts,
+        userId: user?.id,
+      };
       for (const f of storage.MEDIA_FIELDS) {
         if (String(toSave[f] ?? '').startsWith('data:')) {
-          toSave[f] = f === 'song' || f === 'audio' ? '__base64_audio__' : '__base64_photo__';
+          toSave[f] =
+            f === 'song' || f === 'audio' ? '__base64_audio__' : '__base64_photo__';
         }
       }
       try {
@@ -526,17 +609,28 @@ function CustomizeInner() {
       } catch {}
     }, 800);
     return () => clearTimeout(timer);
-  }, [formData, slug, qrShape, qrFg, qrBg, fieldFonts, templateId, editSiteId, user?.id]);
+  }, [formData, slug, qrShape, fieldFonts, templateId, editSiteId, user?.id]);
 
-  const mockSite = useMemo(
-    () => buildMockSite(templateId, formData, fieldFonts),
-    [templateId, formData, fieldFonts]
+  const tr = useCallback(
+    (id: string, en: string) => (language === 'id' ? id : en),
+    [language]
   );
 
-  const tr = (id: string, en: string) => (language === 'id' ? id : en);
-
-  const handleChange = (fieldId: string, value: any) =>
+  const handleChange = useCallback((fieldId: string, value: any) => {
     setFormData((prev) => ({ ...prev, [fieldId]: value }));
+  }, []);
+
+  const setFieldFont = useCallback((fieldId: string, font: string) => {
+    setFieldFonts((prev) => ({ ...prev, [fieldId]: font }));
+  }, []);
+
+  const clearFieldFont = useCallback((fieldId: string) => {
+    setFieldFonts((prev) => {
+      const next = { ...prev };
+      delete next[fieldId];
+      return next;
+    });
+  }, []);
 
   const handleFile = useCallback(
     async (fieldId: string, rawFile: File | null) => {
@@ -581,29 +675,157 @@ function CustomizeInner() {
       reader.onerror = () => setUploadingField(null);
       reader.readAsDataURL(file);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [language, user]
+    [handleChange, tr, user]
   );
 
-  const setFieldFont = (fieldId: string, font: string) =>
-    setFieldFonts((prev) => ({ ...prev, [fieldId]: font }));
+  // Auto-expand parent Page/Subsection and auto-scroll directly to the selected field card
+  const selectAndScrollToField = useCallback(
+    (fieldId: string) => {
+      setSelectedFieldId(fieldId);
+      setActiveSection('content');
+
+      if (typeof window !== 'undefined') {
+        if (window.innerWidth > 900 && isSidebarCollapsed) {
+          setIsSidebarCollapsed(false);
+        } else if (window.innerWidth <= 900 && mobileSheetState === 'collapsed') {
+          setMobileSheetState('half');
+        }
+      }
+
+      const loc = fieldLocationMap.get(fieldId);
+      if (loc) {
+        setActivePageId(loc.pageId);
+        setOpenPages((prev) => ({ ...prev, [loc.pageId]: true }));
+        setOpenSubsections((prev) => ({ ...prev, [loc.subId]: true }));
+        if (typeof loc.slideIndex === 'number') {
+          setActiveSlideIndex(loc.slideIndex);
+        }
+      }
+
+      setTimeout(() => {
+        const candidates = document.querySelectorAll<HTMLElement>(
+          `[data-editor-field="${fieldId}"]`
+        );
+        candidates.forEach((el) => {
+          if (el.getClientRects().length > 0) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
+      }, 95);
+    },
+    [fieldLocationMap, isSidebarCollapsed, mobileSheetState]
+  );
+
+  const triggerPhotoOrAudioUpload = useCallback(
+    (fieldId: string) => {
+      selectAndScrollToField(fieldId);
+      const inputEl = fileInputRefs.current[fieldId];
+      if (inputEl) {
+        inputEl.click();
+      }
+    },
+    [selectAndScrollToField]
+  );
+
+  const editorBridge: TemplateEditorBridge = useMemo(
+    () => ({
+      activePageId,
+      activeSlideIndex,
+      selectedFieldId,
+      editingFieldId,
+      onSelectField: (fid: string) => {
+        selectAndScrollToField(fid);
+      },
+      onStartInlineEdit: (fid: string) => {
+        setEditingFieldId(fid);
+      },
+      onEndInlineEdit: () => {
+        setEditingFieldId(null);
+      },
+      onChangeField: (fid: string, val: string) => {
+        handleChange(fid, val);
+      },
+      onTriggerPhotoUpload: (fid: string) => {
+        triggerPhotoOrAudioUpload(fid);
+      },
+      onActivePageChange: (nextPageId: string) => {
+        setActivePageId(nextPageId);
+        setOpenPages((prev) => ({ ...prev, [nextPageId]: true }));
+      },
+      onActiveSlideChange: (nextIdx: number) => {
+        setActiveSlideIndex(nextIdx);
+      },
+    }),
+    [
+      activePageId,
+      activeSlideIndex,
+      selectedFieldId,
+      editingFieldId,
+      selectAndScrollToField,
+      handleChange,
+      triggerPhotoOrAudioUpload,
+    ]
+  );
+
+  const mockSite = useMemo(
+    () => buildMockSite(templateId, formData, fieldFonts, qrShape),
+    [templateId, formData, fieldFonts, qrShape]
+  );
 
   if (loading || !user) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-dark)' }}>
-        <div style={{ width: 40, height: 40, border: '3px solid var(--border)', borderTopColor: 'var(--primary)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'var(--bg-dark)',
+        }}
+      >
+        <div
+          style={{
+            width: 40,
+            height: 40,
+            border: '3px solid var(--border)',
+            borderTopColor: 'var(--primary)',
+            borderRadius: '50%',
+            animation: 'spin 0.8s linear infinite',
+          }}
+        />
       </div>
     );
   }
 
   if (!template) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1rem', padding: '2rem', background: 'var(--bg-dark)', textAlign: 'center' }}>
-        <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.85rem', fontWeight: 500, color: 'var(--text-primary)' }}>
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '1rem',
+          padding: '2rem',
+          background: 'var(--bg-dark)',
+          textAlign: 'center',
+        }}
+      >
+        <h1
+          style={{
+            fontSize: '1.85rem',
+            fontWeight: 700,
+            color: 'var(--text-primary)',
+          }}
+        >
           {tr('Template tidak ditemukan', 'Template not found')}
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 'var(--text-body-sm)', maxWidth: 420 }}>
-          {tr('Template yang Anda cari tidak tersedia. Pilih template aktif dari katalog kami.', 'The requested template is unavailable. Choose an active template from our catalog.')}
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', maxWidth: 420 }}>
+          {tr(
+            'Template yang Anda cari tidak tersedia. Pilih template aktif dari katalog kami.',
+            'The requested template is unavailable. Choose an active template from our catalog.'
+          )}
         </p>
         <button
           type="button"
@@ -618,8 +840,23 @@ function CustomizeInner() {
 
   const handleSave = async () => {
     if (!slug || slug.length < 3) {
-      alert(tr('Isi nama tautan terlebih dahulu (minimal 3 karakter).', 'Please enter a URL slug first (minimum 3 characters).'));
       setActiveSection('link');
+      if (typeof window !== 'undefined') {
+        if (window.innerWidth > 900 && isSidebarCollapsed) {
+          setIsSidebarCollapsed(false);
+        } else if (window.innerWidth <= 900 && mobileSheetState === 'collapsed') {
+          setMobileSheetState('half');
+        }
+      }
+      alert(
+        tr(
+          'Isi nama tautan hadiah terlebih dahulu (minimal 3 karakter) pada tab Tautan.',
+          'Please enter a gift URL slug first (minimum 3 characters) in the Link tab.'
+        )
+      );
+      setTimeout(() => {
+        document.getElementById('custom-slug-input')?.focus();
+      }, 90);
       return;
     }
 
@@ -642,7 +879,7 @@ function CustomizeInner() {
 
     const customizationPayload: Record<string, any> = { ...formData, fieldFonts };
     const schemeIdx = typeof formData.colorScheme === 'number' ? formData.colorScheme : 0;
-    const scheme = template?.colorSchemes[schemeIdx] ?? {
+    const scheme = template.colorSchemes[schemeIdx] ?? {
       primary: '#E8547A',
       secondary: '#F4A0B5',
       accent: '#FFD6E7',
@@ -663,7 +900,12 @@ function CustomizeInner() {
       customization: customizationPayload,
       colorScheme: scheme,
       font: formData.fontFamily ?? 'Gilroy',
-      qrConfig: { shape: qrShape, foreground: qrFg, background: qrBg, cornerColor: qrFg },
+      qrConfig: {
+        shape: qrShape,
+        foreground: DEFAULT_QR_FG,
+        background: DEFAULT_QR_BG,
+        cornerColor: DEFAULT_QR_FG,
+      },
       status: isAlreadyPublished ? 'published' : ownedTarget?.status ?? 'draft',
       views: ownedTarget?.views ?? 0,
       createdAt: ownedTarget?.createdAt ?? new Date().toISOString(),
@@ -685,107 +927,284 @@ function CustomizeInner() {
         router.push(`/preview/${siteId}`);
       }
     } catch {
-      alert(tr('Gagal menyimpan perubahan. Silakan coba lagi.', 'Failed to save changes. Please try again.'));
+      alert(
+        tr(
+          'Gagal menyimpan perubahan. Silakan coba lagi.',
+          'Failed to save changes. Please try again.'
+        )
+      );
       setSaving(false);
     }
   };
 
-  const colorSchemes = template?.colorSchemes ?? [];
-  const isMobile = previewDevice === 'mobile';
   const displayHost = getDisplayHost();
+  const globalFontValue = String(formData.fontFamily ?? 'Gilroy');
+  const isPublishedEdit = existingSiteRecord?.status === 'published';
+
+  const allPagesExpanded = pages.every((p) => Boolean(openPages[p.id]));
+  const toggleAllPages = () => {
+    if (allPagesExpanded) {
+      setOpenPages({});
+    } else {
+      const next: Record<string, boolean> = {};
+      pages.forEach((p) => {
+        next[p.id] = true;
+      });
+      setOpenPages(next);
+    }
+  };
+
+  const handleTogglePageAccordion = (pageId: string) => {
+    setActivePageId(pageId);
+    setOpenPages((prev) => ({ ...prev, [pageId]: !prev[pageId] }));
+  };
+
+  const handleToggleSubsection = (pageId: string, sub: EditorSubsectionGroup) => {
+    const currentlyOpen = openSubsections[sub.id] !== false;
+    setOpenSubsections((prev) => ({ ...prev, [sub.id]: !currentlyOpen }));
+    if (!currentlyOpen) {
+      setActivePageId(pageId);
+      if (typeof sub.slideIndex === 'number') {
+        setActiveSlideIndex(sub.slideIndex);
+      }
+    }
+  };
 
   const renderField = (field: TemplateField) => {
+    // Strip any legacy color field controls
+    if (field.type === 'color') return null;
+
     const val = formData[field.id] ?? '';
     const label = language === 'id' ? field.label.id : field.label.en;
-    const ph = field.placeholder ? (language === 'id' ? field.placeholder.id : field.placeholder.en) : '';
-    const font = fieldFonts[field.id] ?? (formData.fontFamily ?? 'Gilroy');
+    const ph = field.placeholder
+      ? language === 'id'
+        ? field.placeholder.id
+        : field.placeholder.en
+      : '';
+    const hasFontOverride = Boolean(fieldFonts[field.id]?.trim());
+    const effectiveFont = hasFontOverride ? fieldFonts[field.id] : globalFontValue;
     const isUploading = uploadingField === field.id;
+    const isSelected = selectedFieldId === field.id;
 
     if (field.type === 'photo') {
+      const isDragging = draggingFieldId === field.id;
       return (
-        <div key={field.id} className={styles.fieldBlock}>
-          <label className={styles.label}>{label}</label>
-          <label className={styles.uploadDrop}>
-            <input type="file" accept="image/*" hidden onChange={(e) => handleFile(field.id, e.target.files?.[0] ?? null)} />
-            {val && isUploadedMedia(val) ? (
+        <div
+          key={field.id}
+          data-editor-field={field.id}
+          className={`${styles.fieldCard} ${isSelected ? styles.fieldCardSelected : ''}`}
+          onClick={() => setSelectedFieldId(field.id)}
+        >
+          <span className={styles.label}>{label}</span>
+          <button
+            type="button"
+            className={`${styles.uploadTriggerBtn} ${
+              isDragging ? styles.uploadTriggerBtnDragging : ''
+            }`}
+            onClick={(e) => {
+              e.stopPropagation();
+              triggerPhotoOrAudioUpload(field.id);
+            }}
+            onDragEnter={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setDraggingFieldId(field.id);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (draggingFieldId !== field.id) setDraggingFieldId(field.id);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setDraggingFieldId((curr) => (curr === field.id ? null : curr));
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setDraggingFieldId(null);
+              const dropped = e.dataTransfer.files?.[0] ?? null;
+              if (dropped && dropped.type.startsWith('image/')) {
+                setSelectedFieldId(field.id);
+                handleFile(field.id, dropped);
+              }
+            }}
+          >
+            {isUploadedMedia(val) ? (
               <>
                 <img src={val} alt={label} className={styles.uploadThumb} />
-                <div>
+                <div className={styles.uploadInfo}>
                   <p className={styles.uploadSuccess}>
-                    {isUploading ? tr('Mengompresi & mengunggah...', 'Compressing & uploading...') : tr('Foto siap digunakan', 'Photo ready')}
+                    {isUploading
+                      ? tr('Mengompresi & mengunggah...', 'Compressing & uploading...')
+                      : isDragging
+                      ? tr('Lepaskan foto di sini', 'Drop photo here')
+                      : tr('Foto terpasang', 'Photo ready')}
                   </p>
-                  <p className={styles.uploadMeta}>{tr('Klik untuk mengganti foto', 'Click to replace photo')}</p>
+                  <p className={styles.uploadMeta}>
+                    {tr('Klik atau seret foto untuk ganti', 'Click or drop photo to replace')}
+                  </p>
                 </div>
               </>
             ) : (
               <>
                 <div className={styles.uploadPlaceholder}>
-                  <ImageIcon size={22} strokeWidth={1.75} />
+                  <ImageIcon size={20} strokeWidth={1.8} />
                 </div>
-                <div>
+                <div className={styles.uploadInfo}>
                   <p className={styles.uploadTitle}>
-                    {isUploading ? tr('Mengompresi & mengunggah...', 'Compressing & uploading...') : tr('Unggah Foto', 'Upload Photo')}
+                    {isUploading
+                      ? tr('Mengompresi & mengunggah...', 'Compressing & uploading...')
+                      : isDragging
+                      ? tr('Lepaskan foto di sini', 'Drop photo here')
+                      : tr('Klik atau Seret Foto', 'Click or Drop Photo')}
                   </p>
-                  <p className={styles.uploadMeta}>JPG, PNG, WebP (kompresi otomatis)</p>
+                  <p className={styles.uploadMeta}>JPG, PNG, WebP (maks. 10MB)</p>
                 </div>
               </>
             )}
-          </label>
+          </button>
         </div>
       );
     }
 
     if (field.type === 'audio') {
+      const isDragging = draggingFieldId === field.id;
       return (
-        <div key={field.id} className={styles.fieldBlock}>
-          <label className={styles.label}>{label}</label>
-          <label className={styles.uploadDrop}>
-            <input type="file" accept="audio/*" hidden onChange={(e) => handleFile(field.id, e.target.files?.[0] ?? null)} />
+        <div
+          key={field.id}
+          data-editor-field={field.id}
+          className={`${styles.fieldCard} ${isSelected ? styles.fieldCardSelected : ''}`}
+          onClick={() => setSelectedFieldId(field.id)}
+        >
+          <span className={styles.label}>{label}</span>
+          <button
+            type="button"
+            className={`${styles.uploadTriggerBtn} ${
+              isDragging ? styles.uploadTriggerBtnDragging : ''
+            }`}
+            onClick={(e) => {
+              e.stopPropagation();
+              triggerPhotoOrAudioUpload(field.id);
+            }}
+            onDragEnter={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setDraggingFieldId(field.id);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (draggingFieldId !== field.id) setDraggingFieldId(field.id);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setDraggingFieldId((curr) => (curr === field.id ? null : curr));
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setDraggingFieldId(null);
+              const dropped = e.dataTransfer.files?.[0] ?? null;
+              if (dropped && dropped.type.startsWith('audio/')) {
+                setSelectedFieldId(field.id);
+                handleFile(field.id, dropped);
+              }
+            }}
+          >
             <div className={styles.uploadPlaceholder}>
-              <Music size={22} strokeWidth={1.75} />
+              <Music size={20} strokeWidth={1.8} />
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              {val && isUploadedMedia(val) ? (
+            <div className={styles.uploadInfo}>
+              {isUploadedMedia(val) ? (
                 <>
                   <p className={styles.uploadSuccess}>
-                    {isUploading ? tr('Mengunggah lagu...', 'Uploading audio...') : tr('Lagu terunggah', 'Audio uploaded')}
+                    {isUploading
+                      ? tr('Mengunggah lagu...', 'Uploading audio...')
+                      : isDragging
+                      ? tr('Lepaskan file audio di sini', 'Drop audio file here')
+                      : tr('Lagu latar siap diputar', 'Audio track ready')}
                   </p>
-                  <audio controls src={val} style={{ width: '100%', height: 30, marginTop: '0.35rem' }} />
+                  <p className={styles.uploadMeta}>
+                    {tr('Klik atau seret audio untuk ganti', 'Click or drop audio to replace')}
+                  </p>
                 </>
               ) : (
                 <>
                   <p className={styles.uploadTitle}>
-                    {isUploading ? tr('Mengunggah lagu...', 'Uploading audio...') : tr('Unggah Lagu Latar', 'Upload Background Song')}
+                    {isUploading
+                      ? tr('Mengunggah lagu...', 'Uploading audio...')
+                      : isDragging
+                      ? tr('Lepaskan file audio di sini', 'Drop audio file here')
+                      : tr('Klik atau Seret Lagu', 'Click or Drop Song')}
                   </p>
                   <p className={styles.uploadMeta}>MP3, M4A, WAV (maks. 10MB)</p>
                 </>
               )}
             </div>
-          </label>
+          </button>
+          {isUploadedMedia(val) && (
+            <audio
+              controls
+              src={val}
+              className={styles.audioPlayer}
+              onClick={(e) => e.stopPropagation()}
+            />
+          )}
         </div>
       );
     }
 
     if (field.type === 'textarea') {
       return (
-        <div key={field.id} className={styles.fieldBlock}>
+        <div
+          key={field.id}
+          data-editor-field={field.id}
+          className={`${styles.fieldCard} ${isSelected ? styles.fieldCardSelected : ''}`}
+          onClick={() => setSelectedFieldId(field.id)}
+        >
           <div className={styles.fieldHeader}>
-            <label className={styles.label} style={{ margin: 0 }}>{label}</label>
-            <div style={{ width: 155 }}>
+            <label className={styles.label} htmlFor={`field-${field.id}`}>
+              {label}
+            </label>
+            <div className={styles.fontPickerWrap}>
               <FontDropdown
-                value={fieldFonts[field.id] ?? String(formData.fontFamily ?? 'Gilroy')}
+                value={effectiveFont}
                 onChange={(v) => setFieldFont(field.id, v)}
+                allowGlobalReset
+                isOverridden={hasFontOverride}
+                globalFontValue={globalFontValue}
+                resetLabel={tr(
+                  `Ikuti Global (${globalFontValue})`,
+                  `Follow Global (${globalFontValue})`
+                )}
+                onResetGlobal={() => clearFieldFont(field.id)}
               />
             </div>
           </div>
           <textarea
+            id={`field-${field.id}`}
             className={styles.textarea}
             value={val}
             placeholder={ph}
+            onFocus={() => {
+              setSelectedFieldId(field.id);
+              const loc = fieldLocationMap.get(field.id);
+              if (loc) {
+                setActivePageId(loc.pageId);
+                if (typeof loc.slideIndex === 'number') setActiveSlideIndex(loc.slideIndex);
+              }
+            }}
             onChange={(e) => handleChange(field.id, e.target.value)}
             maxLength={field.maxLength ?? 500}
             rows={3}
-            style={{ fontFamily: `'${font}', var(--font-primary)` }}
+            style={{ fontFamily: `"${effectiveFont}", var(--font-primary)` }}
           />
           <span className={styles.charCount}>
             {String(val).length}/{field.maxLength ?? 500}
@@ -795,300 +1214,712 @@ function CustomizeInner() {
     }
 
     return (
-      <div key={field.id} className={styles.fieldBlock}>
+      <div
+        key={field.id}
+        data-editor-field={field.id}
+        className={`${styles.fieldCard} ${isSelected ? styles.fieldCardSelected : ''}`}
+        onClick={() => setSelectedFieldId(field.id)}
+      >
         <div className={styles.fieldHeader}>
-          <label className={styles.label} style={{ margin: 0 }}>
+          <label className={styles.label} htmlFor={`field-${field.id}`}>
             {label}
-            {field.required && <span className={styles.requiredMark}>*</span>}
           </label>
           {field.type === 'text' && (
-            <div style={{ width: 155 }}>
+            <div className={styles.fontPickerWrap}>
               <FontDropdown
-                value={fieldFonts[field.id] ?? String(formData.fontFamily ?? 'Gilroy')}
+                value={effectiveFont}
                 onChange={(v) => setFieldFont(field.id, v)}
+                allowGlobalReset
+                isOverridden={hasFontOverride}
+                globalFontValue={globalFontValue}
+                resetLabel={tr(
+                  `Ikuti Global (${globalFontValue})`,
+                  `Follow Global (${globalFontValue})`
+                )}
+                onResetGlobal={() => clearFieldFont(field.id)}
               />
             </div>
           )}
         </div>
-        {field.type === 'color' ? (
-          <input
-            type="color"
-            value={val || '#B91C47'}
-            onChange={(e) => handleChange(field.id, e.target.value)}
-            className={styles.colorInput}
-          />
-        ) : (
-          <input
-            type={field.type === 'date' ? 'date' : 'text'}
-            className={styles.input}
-            value={val}
-            placeholder={ph}
-            onChange={(e) => handleChange(field.id, e.target.value)}
-            maxLength={field.maxLength ?? 100}
-            style={{ fontFamily: field.type === 'text' ? `'${font}', var(--font-primary)` : undefined }}
-          />
+        <input
+          id={`field-${field.id}`}
+          type={field.type === 'date' ? 'date' : 'text'}
+          className={styles.input}
+          value={val}
+          placeholder={ph}
+          onFocus={() => {
+            setSelectedFieldId(field.id);
+            const loc = fieldLocationMap.get(field.id);
+            if (loc) {
+              setActivePageId(loc.pageId);
+              if (typeof loc.slideIndex === 'number') setActiveSlideIndex(loc.slideIndex);
+            }
+          }}
+          onChange={(e) => handleChange(field.id, e.target.value)}
+          maxLength={field.maxLength ?? 100}
+          style={{
+            fontFamily:
+              field.type === 'text' ? `"${effectiveFont}", var(--font-primary)` : undefined,
+          }}
+        />
+      </div>
+    );
+  };
+
+  const renderSubsectionAccordion = (pageId: string, sub: EditorSubsectionGroup) => {
+    const subFields = sub.fieldIds
+      .map((fid) => fieldsById.get(fid))
+      .filter((f): f is TemplateField => Boolean(f) && f!.type !== 'color');
+    if (subFields.length === 0) return null;
+
+    const isSubOpen = openSubsections[sub.id] !== false;
+
+    return (
+      <div key={sub.id} className={styles.subsectionBlock}>
+        <button
+          type="button"
+          className={styles.subsectionHeaderBtn}
+          onClick={() => handleToggleSubsection(pageId, sub)}
+        >
+          <span className={styles.subsectionTitle}>{sub.title[language]}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+            <span className={styles.subsectionCount}>{subFields.length}</span>
+            {isSubOpen ? (
+              <ChevronDown size={14} strokeWidth={1.85} />
+            ) : (
+              <ChevronRight size={14} strokeWidth={1.85} />
+            )}
+          </span>
+        </button>
+
+        {isSubOpen && (
+          <div className={styles.subsectionFields}>{subFields.map(renderField)}</div>
         )}
       </div>
     );
   };
 
-  const SECTIONS = [
-    { id: 'content', label: tr('Konten', 'Content'), icon: <PenLine size={15} strokeWidth={1.75} /> },
-    { id: 'design', label: tr('Desain & QR', 'Design & QR'), icon: <Palette size={15} strokeWidth={1.75} /> },
-    { id: 'link', label: tr('Tautan & Simpan', 'Link & Save'), icon: <Link2 size={15} strokeWidth={1.75} /> },
-  ] as const;
-
-  return (
-    <div className={styles.workspace}>
-      <div className={styles.formColumn}>
-        <div className={styles.panelHeader}>
-          <button
-            type="button"
-            className={styles.backBtn}
-            onClick={() => router.push(editSiteId ? '/dashboard' : '/catalog')}
-          >
-            <ChevronLeft size={15} strokeWidth={1.75} />
-            <span>{editSiteId ? tr('Kembali ke Dasbor', 'Back to Dashboard') : tr('Kembali ke Katalog', 'Back to Catalog')}</span>
-          </button>
-          <h1 className={styles.panelTitle}>{template?.name[language] ?? templateId}</h1>
-          {existingSiteRecord?.status === 'published' && (
-            <span className={styles.editModeTag}>
-              {tr('Mode Revisi Situs Aktif (Gratis)', 'Editing Live Published Site (Free)')}
-            </span>
-          )}
-        </div>
-
-        <div className={styles.tabsBar}>
-          {SECTIONS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setActiveSection(s.id)}
-              className={`${styles.tabBtn} ${activeSection === s.id ? styles.tabBtnActive : ''}`}
-            >
-              {s.icon}
-              <span>{s.label}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className={styles.scrollBody}>
-          {activeSection === 'content' && (
-            <div>
-              {colorSchemes.length > 0 && (
-                <div className={styles.fieldBlock}>
-                  <label className={styles.label}>{tr('Skema Warna Template', 'Template Color Scheme')}</label>
-                  <div className={styles.schemeGrid}>
-                    {colorSchemes.map((s, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => handleChange('colorScheme', i)}
-                        aria-label={`Color scheme ${i + 1}`}
-                        className={`${styles.schemeBtn} ${formData.colorScheme === i ? styles.schemeBtnActive : ''}`}
-                        style={{ background: `linear-gradient(135deg, ${s.primary}, ${s.secondary}, ${s.background})` }}
-                      >
-                        {formData.colorScheme === i && (
-                          <span style={{ color: '#FFFFFF', fontSize: '0.8rem', fontWeight: 700, textShadow: '0 1px 3px rgba(0,0,0,0.8)' }}>
-                            Aktif
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className={styles.fieldBlock}>
-                <FontDropdown
-                  value={String(formData.fontFamily ?? 'Gilroy')}
-                  onChange={(v) => handleChange('fontFamily', v)}
-                  label={tr('Font Global (default semua teks)', 'Global Font (default for all fields)')}
-                />
-                <p className={styles.helperText}>
-                  {tr(
-                    'Setiap kolom teks juga bisa diberi gaya huruf tersendiri melalui pilihan di sebelah kanan label.',
-                    'Each individual text field can also override the font using the selector next to its label.'
-                  )}
-                </p>
-              </div>
-
-              {fields.map(renderField)}
-            </div>
-          )}
-
-          {activeSection === 'design' && (
-            <div>
-              <label className={styles.label}>{tr('Bentuk Siluet QR Code', 'QR Code Silhouette Shape')}</label>
-              <div className={styles.qrShapeGrid}>
-                {QR_SHAPES.map((shape) => (
-                  <button
-                    key={shape.id}
-                    type="button"
-                    onClick={() => setQrShape(shape.id)}
-                    className={`${styles.qrShapeBtn} ${qrShape === shape.id ? styles.qrShapeBtnActive : ''}`}
-                  >
-                    <ShapeIcon id={shape.id} />
-                    <span>{shape.label}</span>
-                  </button>
-                ))}
-              </div>
-
-              <div className={styles.qrColorRow}>
-                <div>
-                  <label className={styles.label} htmlFor="qr-fg">{tr('Warna Pola QR', 'QR Foreground')}</label>
-                  <input id="qr-fg" type="color" value={qrFg} onChange={(e) => setQrFg(e.target.value)} className={styles.colorInput} />
-                </div>
-                <div>
-                  <label className={styles.label} htmlFor="qr-bg">{tr('Latar Belakang QR', 'QR Background')}</label>
-                  <input id="qr-bg" type="color" value={qrBg} onChange={(e) => setQrBg(e.target.value)} className={styles.colorInput} />
-                </div>
-              </div>
-
-              <div className={styles.qrPreviewCard}>
-                <QrPreview text={`${displayHost}/s/${slug || 'preview'}`} shape={qrShape} fg={qrFg} bg={qrBg} />
-                <p className={styles.helperText} style={{ margin: 0 }}>
-                  {tr('Pratinjau bentuk QR Code siap cetak (PNG 600px)', 'Printable QR code preview (600px PNG)')}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {activeSection === 'link' && (
-            <div>
-              <p className={styles.helperText} style={{ marginTop: 0, marginBottom: '1.25rem', fontSize: 'var(--text-body-sm)' }}>
-                {existingSiteRecord?.status === 'published'
-                  ? tr(
-                      'Situs ini sudah aktif. Menyimpan perubahan akan langsung memperbarui tautan publik tanpa perlu membayar ulang.',
-                      'This site is already live. Saving updates your public page immediately at no extra cost.'
-                    )
-                  : tr(
-                      'Tentukan alamat tautan unik Anda. Anda dapat meninjau hasilnya terlebih dahulu sebelum membayar.',
-                      'Choose a unique URL slug. You can review the full preview before completing checkout.'
-                    )}
-              </p>
-
-              <SlugInput
-                value={slug}
-                onChange={setSlug}
-                userId={user.id}
-                editingSiteId={existingSiteRecord?.id ?? null}
-              />
-
-              <div className={styles.summaryCard}>
-                <p className={styles.summaryHeading}>{tr('Ringkasan Konfigurasi', 'Configuration Summary')}</p>
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryKey}>{tr('Template', 'Template')}</span>
-                  <span className={styles.summaryVal}>{template?.name[language] ?? templateId}</span>
-                </div>
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryKey}>{tr('Tautan', 'Link')}</span>
-                  <span className={styles.summaryVal}>{slug ? `${displayHost}/s/${slug}` : '—'}</span>
-                </div>
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryKey}>{tr('Bentuk QR', 'QR Shape')}</span>
-                  <span className={styles.summaryVal}>{QR_SHAPES.find((s) => s.id === qrShape)?.label ?? qrShape}</span>
-                </div>
-                <div className={styles.summaryRow}>
-                  <span className={styles.summaryKey}>{tr('Biaya', 'Price')}</span>
-                  <span className={styles.summaryVal}>
-                    {existingSiteRecord?.status === 'published'
-                      ? tr('Sudah Lunas (Rp 0)', 'Already Paid (Rp 0)')
-                      : template
-                      ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(template.price)
-                      : '—'}
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saving || !slug || slug.length < 3}
-                className={styles.btnPrimaryFull}
-              >
-                {existingSiteRecord?.status === 'published' ? (
-                  <>
-                    <Save size={16} strokeWidth={1.75} />
-                    <span>{saving ? tr('Menyimpan...', 'Saving...') : tr('Simpan Perubahan Situs', 'Save Site Updates')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Eye size={16} strokeWidth={1.75} />
-                    <span>{saving ? tr('Menyimpan...', 'Saving...') : tr('Simpan & Lihat Pratinjau', 'Save & Open Preview')}</span>
-                  </>
-                )}
-              </button>
-            </div>
-          )}
-        </div>
+  const renderQrControls = () => (
+    <div>
+      <div className={styles.panelGroupLabel}>
+        <span className={styles.panelGroupTitle}>
+          {tr('Siluet QR Code', 'QR Code Silhouette')}
+        </span>
       </div>
 
-      <div className={`${styles.previewColumn} ${mobilePreviewOpen ? styles.previewColumnOpen : ''}`}>
-        <div className={styles.previewTopBar}>
-          <p className={styles.previewHint}>
-            {tr('Pratinjau langsung diperbarui otomatis saat Anda mengetik', 'Live preview updates as you type')}
-          </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <div className={styles.deviceSwitch}>
-              <button
-                type="button"
-                onClick={() => setPreviewDevice('mobile')}
-                className={`${styles.deviceBtn} ${isMobile ? styles.deviceBtnActive : ''}`}
-              >
-                <Smartphone size={14} strokeWidth={1.75} />
-                <span>Mobile</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewDevice('desktop')}
-                className={`${styles.deviceBtn} ${!isMobile ? styles.deviceBtnActive : ''}`}
-              >
-                <Monitor size={14} strokeWidth={1.75} />
-                <span>Desktop</span>
-              </button>
-            </div>
-            {mobilePreviewOpen && (
-              <button
-                type="button"
-                onClick={() => setMobilePreviewOpen(false)}
-                aria-label="Close mobile preview"
-                style={{ padding: '0.35rem', color: 'var(--text-primary)' }}
-              >
-                <X size={18} strokeWidth={1.75} />
-              </button>
-            )}
-          </div>
-        </div>
+      <div className={styles.qrShapeGrid}>
+        {QR_SHAPE_OPTIONS.map((shape) => (
+          <button
+            key={shape.id}
+            type="button"
+            onClick={() => setQrShape(shape.id)}
+            className={`${styles.qrShapeBtn} ${
+              qrShape === shape.id ? styles.qrShapeBtnActive : ''
+            }`}
+          >
+            <ShapeIcon id={shape.id} />
+            <span>{shape.label[language]}</span>
+          </button>
+        ))}
+      </div>
 
-        <div className={`${styles.previewStage} ${!isMobile ? styles.previewStageDesktop : ''}`}>
-          {isMobile ? (
-            <div className={styles.mobileFrame}>
-              <div className={styles.mobileNotch}>
-                <div className={styles.mobileNotchBar} />
-              </div>
-              <div className={styles.frameScroll}>
-                <LiveTemplatePreview templateId={templateId} site={mockSite} />
-              </div>
-            </div>
-          ) : (
-            <div className={styles.desktopFrame}>
-              <div className={styles.frameScroll}>
-                <LiveTemplatePreview templateId={templateId} site={mockSite} />
-              </div>
-            </div>
+      <div className={styles.qrPreviewCard}>
+        <ShapedQrCode
+          data={`https://${displayHost}/s/${slug || 'preview'}`}
+          shape={qrShape}
+          foreground={DEFAULT_QR_FG}
+          background={DEFAULT_QR_BG}
+          size={206}
+          alt="Hybrid Scannable QR Preview"
+        />
+        <span className={styles.qrUrlBadge}>
+          {displayHost}/s/{slug || 'preview'}
+        </span>
+        <p className={styles.helperText} style={{ margin: 0 }}>
+          {tr(
+            'QR Code hibrida beresolusi tinggi (600px PNG), utuh dan 100% siap dipindai kamera.',
+            'High-resolution hybrid QR code (600px PNG), cohesive and 100% camera-scannable.'
           )}
+        </p>
+      </div>
+    </div>
+  );
+
+  const renderLinkAndSaveControls = () => (
+    <div>
+      <p
+        className={styles.helperText}
+        style={{ marginTop: 0, marginBottom: '1rem', fontSize: '0.84rem' }}
+      >
+        {isPublishedEdit
+          ? tr(
+              'Situs ini sudah aktif. Menyimpan perubahan akan langsung memperbarui tautan publik tanpa biaya tambahan.',
+              'This site is already live. Saving updates your public page immediately at no extra cost.'
+            )
+          : tr(
+              'Tentukan alamat tautan unik Anda. Anda dapat meninjau hasilnya terlebih dahulu sebelum membayar.',
+              'Choose a unique URL slug. You can review the full preview before completing checkout.'
+            )}
+      </p>
+
+      <SlugInput
+        value={slug}
+        onChange={setSlug}
+        userId={user.id}
+        editingSiteId={existingSiteRecord?.id ?? null}
+        language={language}
+      />
+
+      <div className={styles.summaryCard}>
+        <p className={styles.summaryHeading}>
+          {tr('Ringkasan Konfigurasi', 'Configuration Summary')}
+        </p>
+        <div className={styles.summaryRow}>
+          <span className={styles.summaryKey}>{tr('Template', 'Template')}</span>
+          <span className={styles.summaryVal}>{template.name[language]}</span>
+        </div>
+        <div className={styles.summaryRow}>
+          <span className={styles.summaryKey}>{tr('Tautan', 'Link')}</span>
+          <span className={styles.summaryVal}>
+            {slug ? `${displayHost}/s/${slug}` : '-'}
+          </span>
+        </div>
+        <div className={styles.summaryRow}>
+          <span className={styles.summaryKey}>{tr('Bentuk QR', 'QR Shape')}</span>
+          <span className={styles.summaryVal}>
+            {QR_SHAPE_OPTIONS.find((s) => s.id === qrShape)?.label[language] ?? qrShape}
+          </span>
+        </div>
+        <div className={styles.summaryRow}>
+          <span className={styles.summaryKey}>{tr('Biaya', 'Price')}</span>
+          <span className={styles.summaryVal}>
+            {isPublishedEdit
+              ? tr('Sudah Lunas (Rp 0)', 'Already Paid (Rp 0)')
+              : new Intl.NumberFormat('id-ID', {
+                  style: 'currency',
+                  currency: 'IDR',
+                  minimumFractionDigits: 0,
+                }).format(template.price)}
+          </span>
         </div>
       </div>
 
       <button
         type="button"
-        className={styles.mobilePreviewToggle}
-        onClick={() => setMobilePreviewOpen((prev) => !prev)}
+        onClick={handleSave}
+        disabled={saving || !slug || slug.length < 3}
+        className={styles.btnPrimaryFull}
       >
-        {mobilePreviewOpen ? <X size={16} strokeWidth={1.75} /> : <QrCode size={16} strokeWidth={1.75} />}
-        <span>{mobilePreviewOpen ? tr('Tutup Pratinjau', 'Close Preview') : tr('Lihat Pratinjau', 'Live Preview')}</span>
+        {isPublishedEdit ? (
+          <>
+            <Save size={16} strokeWidth={1.85} />
+            <span>
+              {saving
+                ? tr('Menyimpan...', 'Saving...')
+                : tr('Simpan Perubahan Situs', 'Save Site Updates')}
+            </span>
+          </>
+        ) : (
+          <>
+            <Eye size={16} strokeWidth={1.85} />
+            <span>
+              {saving
+                ? tr('Menyimpan...', 'Saving...')
+                : tr('Simpan & Lihat Pratinjau', 'Save & Open Preview')}
+            </span>
+          </>
+        )}
       </button>
+    </div>
+  );
+
+  const CATEGORIES: Array<{ id: EditorTabId; label: string; icon: React.ReactNode }> = [
+    {
+      id: 'content',
+      label: tr('Konten', 'Content'),
+      icon: <PenLine size={15} strokeWidth={1.85} />,
+    },
+    {
+      id: 'qr',
+      label: 'QR Code',
+      icon: <QrCode size={15} strokeWidth={1.85} />,
+    },
+    {
+      id: 'link',
+      label: tr('Tautan', 'Link & Save'),
+      icon: <Link2 size={15} strokeWidth={1.85} />,
+    },
+  ];
+
+  const activePageIndex = Math.max(
+    0,
+    pages.findIndex((p) => p.id === activePageId)
+  );
+  const activePageGroup = pages[activePageIndex] ?? pages[0];
+
+  const cycleMobileSheet = () => {
+    setMobileSheetState((prev) =>
+      prev === 'collapsed' ? 'half' : prev === 'half' ? 'expanded' : 'collapsed'
+    );
+  };
+
+  return (
+    <div className={styles.editorShell}>
+      {/* Persistent Hidden File Input Pool for Instant Direct Canvas & Sidebar Uploads */}
+      <div style={{ display: 'none' }} aria-hidden="true">
+        {fields
+          .filter((f) => f.type === 'photo' || f.type === 'audio')
+          .map((f) => (
+            <input
+              key={f.id}
+              ref={(el) => {
+                fileInputRefs.current[f.id] = el;
+              }}
+              type="file"
+              accept={f.type === 'audio' ? 'audio/*' : 'image/*'}
+              onChange={(e) => {
+                const chosen = e.target.files?.[0] ?? null;
+                e.currentTarget.value = '';
+                handleFile(f.id, chosen);
+              }}
+            />
+          ))}
+      </div>
+
+      {/* 1. Primary Red Top Navigation Bar with Centered Template Title */}
+      <header className={styles.topNav}>
+        <div className={styles.topNavLeft}>
+          <button
+            type="button"
+            className={styles.backBtn}
+            onClick={() => router.push(editSiteId ? '/dashboard' : '/catalog')}
+          >
+            <ChevronLeft size={16} strokeWidth={2} />
+            <span className={styles.backBtnText}>
+              {editSiteId
+                ? tr('Kembali ke Dasbor', 'Back to Dashboard')
+                : tr('Kembali ke Katalog', 'Back to Catalog')}
+            </span>
+          </button>
+        </div>
+
+        <div className={styles.topNavCenter}>
+          <h1 className={styles.topTemplateTitle}>{template.name[language]}</h1>
+          {isPublishedEdit && (
+            <span className={styles.liveBadge}>{tr('Aktif', 'Live')}</span>
+          )}
+        </div>
+
+        <div className={styles.topNavRight}>
+          <div
+            className={styles.viewportToggle}
+            role="group"
+            aria-label={tr('Ukuran kanvas pratinjau', 'Preview canvas size')}
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewDevice('mobile')}
+              className={`${styles.viewportBtn} ${
+                previewDevice === 'mobile' ? styles.viewportBtnActive : ''
+              }`}
+            >
+              <Smartphone size={14} strokeWidth={1.9} />
+              <span>Mobile</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewDevice('desktop')}
+              className={`${styles.viewportBtn} ${
+                previewDevice === 'desktop' ? styles.viewportBtnActive : ''
+              }`}
+            >
+              <Monitor size={14} strokeWidth={1.9} />
+              <span>Desktop</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className={styles.topSaveBtn}
+            onClick={handleSave}
+            disabled={saving}
+          >
+            {isPublishedEdit ? (
+              <Save size={15} strokeWidth={2} />
+            ) : (
+              <Eye size={15} strokeWidth={2} />
+            )}
+            <span>
+              {saving
+                ? tr('Menyimpan...', 'Saving...')
+                : isPublishedEdit
+                ? tr('Simpan', 'Save')
+                : tr('Pratinjau & Simpan', 'Save & Preview')}
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Workspace Body */}
+      <div className={styles.editorBody}>
+        {/* 2 & 3. Collapsible Desktop Canva-Inspired Edit Sidebar */}
+        <aside
+          className={`${styles.sidebarShell} ${
+            isSidebarCollapsed ? styles.sidebarShellCollapsed : ''
+          }`}
+        >
+          <div className={styles.sidebarInner}>
+            <div className={styles.categoryTabs}>
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveSection(cat.id)}
+                  className={`${styles.categoryTabBtn} ${
+                    activeSection === cat.id ? styles.categoryTabBtnActive : ''
+                  }`}
+                >
+                  {cat.icon}
+                  <span>{cat.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className={styles.panelScroll}>
+              {activeSection === 'content' && (
+                <div>
+                  {/* Global Typography Collapsible Card */}
+                  <div className={styles.globalFontCard}>
+                    <button
+                      type="button"
+                      className={styles.globalFontHeader}
+                      onClick={() => setIsGlobalFontOpen((o) => !o)}
+                    >
+                      <span className={styles.globalFontHeaderLeft}>
+                        <span className={styles.globalFontIcon}>
+                          <Type size={15} strokeWidth={2} />
+                        </span>
+                        <span>
+                          <span className={styles.globalFontTitle}>
+                            {tr('Tipografi Global', 'Global Typography')}
+                          </span>
+                          <span className={styles.globalFontSub}>{globalFontValue}</span>
+                        </span>
+                      </span>
+                      {isGlobalFontOpen ? (
+                        <ChevronUp size={16} strokeWidth={1.85} />
+                      ) : (
+                        <ChevronDown size={16} strokeWidth={1.85} />
+                      )}
+                    </button>
+
+                    {isGlobalFontOpen && (
+                      <div className={styles.globalFontBody}>
+                        <FontDropdown
+                          value={globalFontValue}
+                          onChange={(v) => handleChange('fontFamily', v)}
+                          large
+                        />
+                        <p className={styles.helperText}>
+                          {tr(
+                            'Mengatur huruf dasar seluruh halaman. Anda juga dapat mengganti huruf tiap teks secara terpisah.',
+                            'Sets the default typeface across pages. Each text item can still override its own font.'
+                          )}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className={styles.sectionDivider} />
+
+                  {/* Figma-Style Pages List */}
+                  <div className={styles.panelGroupLabel}>
+                    <span className={styles.panelGroupTitle}>
+                      {tr('Halaman Template', 'Template Pages')}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.panelGroupAction}
+                      onClick={toggleAllPages}
+                    >
+                      {allPagesExpanded
+                        ? tr('Tutup Semua', 'Collapse All')
+                        : tr('Buka Semua', 'Expand All')}
+                    </button>
+                  </div>
+
+                  <div className={styles.pageList}>
+                    {pages.map((page) => {
+                      const isExpanded = Boolean(openPages[page.id]);
+                      const isCurrentCanvasPage = activePageId === page.id;
+
+                      return (
+                        <div
+                          key={page.id}
+                          className={`${styles.pageAccordion} ${
+                            isCurrentCanvasPage ? styles.pageAccordionActive : ''
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            className={styles.pageHeaderBtn}
+                            onClick={() => handleTogglePageAccordion(page.id)}
+                          >
+                            <span className={styles.pageHeaderLeft}>
+                              <span className={styles.pageHeaderTitle}>
+                                {page.title[language]}
+                              </span>
+                            </span>
+                            <span className={styles.pageHeaderMeta}>
+                              {isExpanded ? (
+                                <ChevronDown size={16} strokeWidth={1.9} />
+                              ) : (
+                                <ChevronRight size={16} strokeWidth={1.9} />
+                              )}
+                            </span>
+                          </button>
+
+                          {isExpanded && (
+                            <div className={styles.pageBody}>
+                              {page.subsections.map((sub) =>
+                                renderSubsectionAccordion(page.id, sub)
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {activeSection === 'qr' && renderQrControls()}
+              {activeSection === 'link' && renderLinkAndSaveControls()}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className={styles.sidebarCollapseBtn}
+            onClick={() => setIsSidebarCollapsed((c) => !c)}
+            aria-label={
+              isSidebarCollapsed
+                ? tr('Buka panel edit', 'Expand edit sidebar')
+                : tr('Sembunyikan panel edit', 'Collapse edit sidebar')
+            }
+            title={
+              isSidebarCollapsed
+                ? tr('Buka panel edit', 'Expand edit sidebar')
+                : tr('Sembunyikan panel edit', 'Collapse edit sidebar')
+            }
+          >
+            {isSidebarCollapsed ? (
+              <ChevronRight size={16} strokeWidth={2.1} />
+            ) : (
+              <ChevronLeft size={16} strokeWidth={2.1} />
+            )}
+          </button>
+        </aside>
+
+        {/* 2. Canva-Style Floating Workspace Canvas (Mobile & Desktop, Zero Device Bezel) */}
+        <main className={styles.canvasWorkspace}>
+          <div className={styles.workspacePageStrip}>
+            <div className={styles.pagePillsRow}>
+              {pages.map((page) => (
+                <button
+                  key={page.id}
+                  type="button"
+                  onClick={() => {
+                    setActivePageId(page.id);
+                    setOpenPages((prev) => ({ ...prev, [page.id]: true }));
+                  }}
+                  className={`${styles.canvasPagePill} ${
+                    activePageId === page.id ? styles.canvasPagePillActive : ''
+                  }`}
+                >
+                  {page.shortTitle[language]}
+                </button>
+              ))}
+            </div>
+            <span className={styles.canvasTip}>
+              {tr(
+                'Klik elemen untuk pilih • Klik 2x teks untuk edit langsung',
+                'Click element to select • Double-click text to edit inline'
+              )}
+            </span>
+          </div>
+
+          <div className={styles.canvasStage}>
+            <div
+              className={`${styles.floatingCanvas} ${
+                previewDevice === 'mobile'
+                  ? styles.floatingCanvasMobile
+                  : styles.floatingCanvasDesktop
+              }`}
+            >
+              <div className={styles.canvasViewport}>
+                <LiveTemplatePreview
+                  templateId={templateId}
+                  site={mockSite}
+                  editorBridge={editorBridge}
+                />
+              </div>
+            </div>
+          </div>
+        </main>
+
+        {/* 4. Mobile Split-Screen Expandable/Collapsible Bottom Sheet */}
+        <section
+          className={`${styles.mobileBottomSheet} ${
+            mobileSheetState === 'collapsed'
+              ? styles.mobileSheetCollapsed
+              : mobileSheetState === 'expanded'
+              ? styles.mobileSheetExpanded
+              : styles.mobileSheetHalf
+          }`}
+          aria-label={tr('Panel edit seluler', 'Mobile edit sheet')}
+        >
+          <div className={styles.mobileSheetHandleRow}>
+            <button
+              type="button"
+              className={styles.mobileGrabberBtn}
+              onClick={cycleMobileSheet}
+              aria-label={tr('Ubah tinggi panel edit', 'Toggle edit sheet height')}
+            >
+              <span className={styles.mobileGrabberPill} />
+            </button>
+            <button
+              type="button"
+              className={styles.mobileExpandBtn}
+              onClick={() =>
+                setMobileSheetState((prev) =>
+                  prev === 'collapsed' ? 'half' : 'collapsed'
+                )
+              }
+            >
+              {mobileSheetState === 'collapsed' ? (
+                <>
+                  <ChevronUp size={14} strokeWidth={2} />
+                  <span>{tr('Buka', 'Open')}</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown size={14} strokeWidth={2} />
+                  <span>{tr('Tutup', 'Minimize')}</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* 3 Main Category Icons */}
+          <div className={styles.mobileIconTabs}>
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  setActiveSection(cat.id);
+                  if (mobileSheetState === 'collapsed') {
+                    setMobileSheetState('half');
+                  }
+                }}
+                className={`${styles.mobileIconTabBtn} ${
+                  activeSection === cat.id ? styles.mobileIconTabBtnActive : ''
+                }`}
+              >
+                {cat.icon}
+                <span>{cat.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {mobileSheetState !== 'collapsed' && (
+            <div className={styles.mobileSheetScroll}>
+              {activeSection === 'content' && activePageGroup && (
+                <div>
+                  {/* Dynamically synced to currently active Page */}
+                  <div className={styles.mobileActivePageHeader}>
+                    <span className={styles.mobileActivePageName}>
+                      {activePageGroup.title[language]}
+                    </span>
+                    <div className={styles.mobilePageStepBtns}>
+                      <button
+                        type="button"
+                        className={styles.mobilePageStepBtn}
+                        disabled={activePageIndex <= 0}
+                        onClick={() => {
+                          const prevPage = pages[activePageIndex - 1];
+                          if (prevPage) setActivePageId(prevPage.id);
+                        }}
+                        aria-label={tr('Halaman sebelumnya', 'Previous page')}
+                      >
+                        <ChevronLeft size={15} strokeWidth={2} />
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.mobilePageStepBtn}
+                        disabled={activePageIndex >= pages.length - 1}
+                        onClick={() => {
+                          const nextPage = pages[activePageIndex + 1];
+                          if (nextPage) setActivePageId(nextPage.id);
+                        }}
+                        aria-label={tr('Halaman berikutnya', 'Next page')}
+                      >
+                        <ChevronRight size={15} strokeWidth={2} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Collapsible Global Font dropdown on mobile */}
+                  <div className={styles.globalFontCard} style={{ marginBottom: '0.75rem' }}>
+                    <button
+                      type="button"
+                      className={styles.globalFontHeader}
+                      onClick={() => setIsMobileGlobalFontOpen((o) => !o)}
+                    >
+                      <span className={styles.globalFontHeaderLeft}>
+                        <span className={styles.globalFontIcon}>
+                          <Type size={14} strokeWidth={2} />
+                        </span>
+                        <span>
+                          <span className={styles.globalFontTitle}>
+                            {tr('Tipografi Global', 'Global Typography')}
+                          </span>
+                          <span className={styles.globalFontSub}>{globalFontValue}</span>
+                        </span>
+                      </span>
+                      {isMobileGlobalFontOpen ? (
+                        <ChevronUp size={15} strokeWidth={1.85} />
+                      ) : (
+                        <ChevronDown size={15} strokeWidth={1.85} />
+                      )}
+                    </button>
+                    {isMobileGlobalFontOpen && (
+                      <div className={styles.globalFontBody}>
+                        <FontDropdown
+                          value={globalFontValue}
+                          onChange={(v) => handleChange('fontFamily', v)}
+                          large
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Active Page's Collapsible Subsections */}
+                  <div>
+                    {activePageGroup.subsections.map((sub) =>
+                      renderSubsectionAccordion(activePageGroup.id, sub)
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {activeSection === 'qr' && renderQrControls()}
+              {activeSection === 'link' && renderLinkAndSaveControls()}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

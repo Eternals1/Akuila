@@ -11,7 +11,6 @@ export interface User {
 
 // Template types
 export type TemplateCategory = 'wedding' | 'greeting' | 'gift';
-export type PriceTier = 'basic' | 'premium' | 'exclusive';
 
 export interface TemplateColorScheme {
   primary: string;
@@ -36,7 +35,6 @@ export interface Template {
   name: { id: string; en: string };
   description: { id: string; en: string };
   category: TemplateCategory;
-  tier: PriceTier;
   price: number;
   originalPrice?: number;
   discount?: number;

@@ -2,6 +2,12 @@
 /* avoid-ai-design-ignore-file — user-facing celebratory gift template preserved per brief */
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import type { Site } from '@/types';
+import {
+  CanvasEditablePhoto,
+  CanvasEditableText,
+  resolveFieldFont,
+  type TemplateEditorBridge,
+} from '@/components/CanvasEditable';
 
 type Phase = 'intro' | 'burst' | 'menu' | 'memories' | 'bucket' | 'slides' | 'song';
 
@@ -73,20 +79,57 @@ function HardcodedMusicDiskIcon({ src, fallback, color, secondary }: { src: stri
 
 const isMedia = (val: string): boolean => Boolean(val && (val.startsWith('data:') || val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/')));
 
-export default function SakuraGift({ site }: { site: Site }) {
+export default function SakuraGift({
+  site,
+  editorBridge,
+}: {
+  site: Site;
+  editorBridge?: TemplateEditorBridge;
+}) {
   const col = site.colorScheme;
   const c = site.customization as Record<string, any>;
   const g = (k: string, fb = '') => (c[k] as string) || fb;
   const fonts = (c.fieldFonts ?? {}) as Record<string, string>;
-  const fnt = (id: string) => `'${fonts[id] ?? site.font}', 'Noto Serif JP', serif`;
+  const fnt = (id: string) =>
+    resolveFieldFont(id, fonts, site.font, "'Noto Serif JP', serif");
 
   const [phase, setPhase] = useState<Phase>('intro');
   const [burstActive, setBurstActive] = useState(false);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasEverPlayed, setHasEverPlayed] = useState(false);
-  const [showContent, setShowContent] = useState(false);
+  const [, setShowContent] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
+
+  const changePhase = (next: Phase) => {
+    setPhase(next);
+    if (next !== 'burst') {
+      editorBridge?.onActivePageChange(next);
+    }
+  };
+
+  useEffect(() => {
+    const target = editorBridge?.activePageId as Phase | undefined;
+    if (
+      target &&
+      (['intro', 'menu', 'memories', 'bucket', 'slides', 'song'] as Phase[]).includes(target) &&
+      target !== phase
+    ) {
+      setBurstActive(false);
+      setPhase(target);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editorBridge?.activePageId]);
+
+  useEffect(() => {
+    if (
+      typeof editorBridge?.activeSlideIndex === 'number' &&
+      editorBridge.activeSlideIndex !== currentSlide
+    ) {
+      setCurrentSlide(editorBridge.activeSlideIndex);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editorBridge?.activeSlideIndex]);
 
   useEffect(() => {
     if (!isMedia(g('song')) || !audioRef.current) return;
@@ -130,13 +173,18 @@ export default function SakuraGift({ site }: { site: Site }) {
     if (audioRef.current && audioRef.current.paused) {
       audioRef.current.play().then(() => { setIsPlaying(true); setHasEverPlayed(true); }).catch(() => {});
     }
+    if (editorBridge) {
+      changePhase('menu');
+      setShowContent(true);
+      return;
+    }
     setBurstActive(true);
     setPhase('burst');
     setTimeout(() => {
       setPhase('menu');
       setBurstActive(false);
       setShowContent(true);
-    }, 2800); // Extended timeout for smoother wind out and cinematic transition
+    }, 2800);
   };
 
   const toggleAudio = () => {
@@ -151,23 +199,23 @@ export default function SakuraGift({ site }: { site: Site }) {
     }
   };
 
-  const slides = [
-    { photo: g('slide_1_photo'), text: g('slide_1_text', 'Slide 1') },
-    { photo: g('slide_2_photo'), text: g('slide_2_text', 'Slide 2') },
-    { photo: g('slide_3_photo'), text: g('slide_3_text', 'Slide 3') },
-  ].filter(s => s.text || isMedia(s.photo));
+  const rawSlides = [
+    { index: 1, photoKey: 'slide_1_photo', textKey: 'slide_1_text', photo: g('slide_1_photo'), text: g('slide_1_text') },
+    { index: 2, photoKey: 'slide_2_photo', textKey: 'slide_2_text', photo: g('slide_2_photo'), text: g('slide_2_text') },
+    { index: 3, photoKey: 'slide_3_photo', textKey: 'slide_3_text', photo: g('slide_3_photo'), text: g('slide_3_text') },
+  ];
+  const slides = editorBridge
+    ? rawSlides
+    : rawSlides
+        .map((s) => ({ ...s, text: s.text || `Slide ${s.index}` }))
+        .filter((s) => s.text || isMedia(s.photo));
 
-  const loveMessages = [
-    g('love_msg_1'), g('love_msg_2'), g('love_msg_3'), g('love_msg_4'),
-    g('love_msg_5'), g('love_msg_6'), g('love_msg_7'), g('love_msg_8'),
-  ].filter(Boolean);
-
-  // Menu card icons — hardcoded default icons from public/ folder with fallback to emoji
+  // Menu card icons — supports custom uploaded menu_icon_1..4 with fallback to public default icons
   const menuIcons = [
-    { icon: '/menu_icon_1.png', fallback: '📸', phase: 'memories' as Phase, title: 'Kenangan Kita',   subtitle: 'Foto & Cerita',          delay: '0s'   },
-    { icon: '/menu_icon_2.png', fallback: '💐', phase: 'bucket'   as Phase, title: 'Buket Cinta',      subtitle: 'Pesan Kasih Sayang',     delay: '0.1s' },
-    { icon: '/menu_icon_3.png', fallback: '📖', phase: 'slides'   as Phase, title: 'Cerita Kita',      subtitle: 'Slide Foto & Kata',      delay: '0.2s' },
-    { icon: '/menu_icon_4.png', fallback: '🎵', phase: 'song'     as Phase, title: 'Lagu Untukmu',     subtitle: g('song_title','Lagu Spesial'), delay: '0.3s' },
+    { fieldId: 'menu_icon_1', icon: isMedia(g('menu_icon_1')) ? g('menu_icon_1') : '/menu_icon_1.png', fallback: '📸', phase: 'memories' as Phase, title: 'Kenangan Kita', subtitle: 'Foto & Cerita', delay: '0s' },
+    { fieldId: 'menu_icon_2', icon: isMedia(g('menu_icon_2')) ? g('menu_icon_2') : '/menu_icon_2.png', fallback: '💐', phase: 'bucket' as Phase, title: 'Buket Cinta', subtitle: 'Pesan Kasih Sayang', delay: '0.1s' },
+    { fieldId: 'menu_icon_3', icon: isMedia(g('menu_icon_3')) ? g('menu_icon_3') : '/menu_icon_3.png', fallback: '📖', phase: 'slides' as Phase, title: 'Cerita Kita', subtitle: 'Slide Foto & Kata', delay: '0.2s' },
+    { fieldId: 'menu_icon_4', icon: isMedia(g('menu_icon_4')) ? g('menu_icon_4') : '/menu_icon_4.png', fallback: '🎵', phase: 'song' as Phase, title: 'Lagu Untukmu', subtitle: g('song_title', 'Lagu Spesial'), delay: '0.3s' },
   ];
 
   const cssVars = {
@@ -181,7 +229,7 @@ export default function SakuraGift({ site }: { site: Site }) {
 
   return (
     <>
-    <div style={{ ...cssVars, minHeight: '100vh', background: col.background, color: col.text, fontFamily: `'${site.font}', 'Noto Serif JP', serif`, overflow: 'hidden', position: 'relative' }}>
+    <div style={{ ...cssVars, minHeight: editorBridge ? '100%' : '100vh', background: col.background, color: col.text, fontFamily: `"${site.font || 'Gilroy'}", 'Noto Serif JP', serif`, overflow: 'hidden', position: 'relative' }}>
       
       {/* ── Background sakura petals — Always raining continuously across all phases without stopping ── */}
       <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0, overflow: 'hidden' }}>
@@ -203,7 +251,7 @@ export default function SakuraGift({ site }: { site: Site }) {
 
       {/* ════════════ INTRO PHASE ════════════ */}
       {phase === 'intro' && (
-        <div style={{ position: 'relative', zIndex: 1, minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '2rem' }}>
+        <div style={{ position: 'relative', zIndex: 1, minHeight: editorBridge ? '640px' : '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '2rem' }}>
           
           {/* Japanese decorative top */}
           <div style={{ fontSize: '0.75rem', letterSpacing: '0.5em', color: col.primary, opacity: 0.6, marginBottom: '2rem', textTransform: 'uppercase' }}>✿ お誕生日おめでとう ✿</div>
@@ -231,12 +279,27 @@ export default function SakuraGift({ site }: { site: Site }) {
           <h1 style={{ fontFamily: fnt('recipient_name'), fontSize: 'clamp(2rem, 8vw, 4.5rem)', fontWeight: 700, color: col.primary, margin: '0 0 0.5rem', lineHeight: 1.1, textShadow: `0 0 40px ${col.primary}88` }}>
             Happy Birthday
           </h1>
-          <h2 style={{ fontFamily: fnt('recipient_name'), fontSize: 'clamp(1.4rem, 5vw, 2.5rem)', fontWeight: 300, color: col.text, margin: '0 0 1.5rem', opacity: 0.9 }}>
-            {g('recipient_name', '✨ Namamu ✨')}
-          </h2>
-          <p style={{ fontSize: '1rem', color: col.secondary, letterSpacing: '0.1em', marginBottom: '3rem', opacity: 0.8 }}>
-            {g('opening_message', '🌸 This is a present for you 🌸')}
-          </p>
+          <CanvasEditableText
+            tag="h2"
+            fieldId="recipient_name"
+            value={g('recipient_name')}
+            fallback="✨ Namamu ✨"
+            fontFamily={fnt('recipient_name')}
+            maxLength={40}
+            bridge={editorBridge}
+            style={{ fontSize: 'clamp(1.4rem, 5vw, 2.5rem)', fontWeight: 300, color: col.text, margin: '0 0 1.5rem', opacity: 0.9 }}
+          />
+          <CanvasEditableText
+            tag="p"
+            fieldId="opening_message"
+            value={g('opening_message')}
+            fallback="🌸 This is a present for you 🌸"
+            fontFamily={fnt('opening_message')}
+            multiline
+            maxLength={120}
+            bridge={editorBridge}
+            style={{ fontSize: '1rem', color: col.secondary, letterSpacing: '0.1em', marginBottom: '3rem', opacity: 0.85 }}
+          />
 
           {/* Open button */}
           <button onClick={handleOpenGift} style={{ padding: '1rem 3rem', background: `linear-gradient(135deg, ${col.primary}, ${col.secondary})`, border: 'none', borderRadius: '999px', color: '#fff', fontSize: '1.1rem', fontWeight: 700, cursor: 'pointer', letterSpacing: '0.1em', boxShadow: `0 8px 30px ${col.primary}66`, animation: 'sgPulse 2s ease-in-out infinite', transition: 'transform 0.2s' }}
@@ -246,7 +309,17 @@ export default function SakuraGift({ site }: { site: Site }) {
             🎁 Buka Hadiahmu
           </button>
 
-          <p style={{ marginTop: '1.5rem', fontSize: '0.75rem', opacity: 0.3, letterSpacing: '0.2em' }}>FROM {g('from_name', '...').toUpperCase()}</p>
+          <CanvasEditableText
+            tag="p"
+            fieldId="from_name"
+            value={g('from_name')}
+            fallback="Pengirim"
+            displayValue={`FROM ${g('from_name', '...').toUpperCase()}`}
+            fontFamily={fnt('from_name')}
+            maxLength={40}
+            bridge={editorBridge}
+            style={{ marginTop: '1.5rem', fontSize: '0.75rem', opacity: 0.5, letterSpacing: '0.2em' }}
+          />
         </div>
       )}
 
@@ -291,33 +364,57 @@ export default function SakuraGift({ site }: { site: Site }) {
 
       {/* ════════════ MENU PHASE ════════════ */}
       {phase === 'menu' && (
-        <div style={{ position: 'relative', zIndex: 1, minHeight: '100vh', padding: '3rem 1.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, animation: 'sgCinematicIn 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards' }}>
+        <div style={{ position: 'relative', zIndex: 1, minHeight: editorBridge ? '640px' : '100vh', padding: '3rem 1.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, animation: 'sgCinematicIn 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards' }}>
           {/* Header */}
           <div style={{ textAlign: 'center', marginBottom: '3rem', animation: 'sgFadeIn 0.6s ease forwards' }}>
             <p style={{ fontSize: '0.75rem', letterSpacing: '0.5em', color: col.primary, opacity: 0.6, marginBottom: '0.75rem' }}>✿ あなたへのプレゼント ✿</p>
-            <h1 style={{ fontFamily: fnt('recipient_name'), fontSize: 'clamp(1.5rem, 6vw, 3rem)', fontWeight: 700, color: col.primary, margin: '0 0 0.5rem', textShadow: `0 0 30px ${col.primary}66` }}>
-              Happy Birthday, {g('recipient_name', 'Kamu')} 🎂
-            </h1>
+            <CanvasEditableText
+              tag="h1"
+              fieldId="recipient_name"
+              value={g('recipient_name')}
+              fallback="Kamu"
+              displayValue={`Happy Birthday, ${g('recipient_name', 'Kamu')} 🎂`}
+              fontFamily={fnt('recipient_name')}
+              maxLength={40}
+              bridge={editorBridge}
+              style={{ fontSize: 'clamp(1.5rem, 6vw, 3rem)', fontWeight: 700, color: col.primary, margin: '0 0 0.5rem', textShadow: `0 0 30px ${col.primary}66` }}
+            />
             <p style={{ color: col.text, opacity: 0.6, fontSize: '0.9rem' }}>Pilih hadiahmu 🎁</p>
           </div>
 
           {/* 4 Choice Cards in 2x2 grid */}
           <div className="sg-menu-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.25rem', width: '100%', maxWidth: 'clamp(320px, 90vw, 620px)' }}>
             {menuIcons.map(card => (
-              <button key={card.phase} onClick={() => setPhase(card.phase)}
+              <button key={card.phase} onClick={() => changePhase(card.phase)}
                 className="sg-menu-card"
                 style={{ padding: '2rem 1.5rem', background: `linear-gradient(135deg, ${col.primary}18, ${col.secondary}12)`, border: `1.5px solid ${col.primary}44`, borderRadius: 20, cursor: 'pointer', textAlign: 'center', color: col.text, transition: 'all 0.3s', animation: `sgFadeIn 0.6s ${card.delay} ease both`, backdropFilter: 'blur(10px)' }}
                 onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-4px) scale(1.02)'; e.currentTarget.style.boxShadow = `0 12px 40px ${col.primary}44`; e.currentTarget.style.borderColor = col.primary; }}
                 onMouseLeave={e => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = ''; e.currentTarget.style.borderColor = `${col.primary}44`; }}
               >
-                <HardcodedMenuIcon src={card.icon} fallback={card.fallback} title={card.title} color={col.primary} />
+                <CanvasEditablePhoto
+                  fieldId={card.fieldId}
+                  bridge={editorBridge}
+                  style={{ display: 'inline-block', borderRadius: 12, padding: 4 }}
+                >
+                  <HardcodedMenuIcon key={card.icon} src={card.icon} fallback={card.fallback} title={card.title} color={col.primary} />
+                </CanvasEditablePhoto>
                 <div style={{ fontWeight: 700, fontSize: '1.05rem', marginBottom: '0.25rem', color: col.primary }}>{card.title}</div>
-                <div style={{ fontSize: '0.75rem', opacity: 0.5 }}>{card.subtitle}</div>
+                <div style={{ fontSize: '0.75rem', opacity: 0.5, fontFamily: card.phase === 'song' ? fnt('song_title') : undefined }}>{card.subtitle}</div>
               </button>
             ))}
           </div>
 
-          <p style={{ marginTop: '3rem', fontSize: '0.7rem', opacity: 0.25, letterSpacing: '0.15em' }}>FROM {g('from_name', '...').toUpperCase()} WITH ♥</p>
+          <CanvasEditableText
+            tag="p"
+            fieldId="from_name"
+            value={g('from_name')}
+            fallback="Pengirim"
+            displayValue={`FROM ${g('from_name', '...').toUpperCase()} WITH ♥`}
+            fontFamily={fnt('from_name')}
+            maxLength={40}
+            bridge={editorBridge}
+            style={{ marginTop: '3rem', fontSize: '0.7rem', opacity: 0.45, letterSpacing: '0.15em' }}
+          />
         </div>
       )}
 
@@ -325,7 +422,7 @@ export default function SakuraGift({ site }: { site: Site }) {
       {(['memories', 'bucket', 'slides', 'song'] as Phase[]).includes(phase) && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: col.background, overflowY: 'auto', animation: 'sgFadeIn 0.4s ease forwards' }}>
           {/* Back button */}
-          <button onClick={() => setPhase('menu')}
+          <button onClick={() => changePhase('menu')}
             style={{ position: 'fixed', top: '1.25rem', left: '1.25rem', zIndex: 51, background: `${col.primary}22`, border: `1px solid ${col.primary}44`, borderRadius: '999px', color: col.primary, padding: '0.5rem 1.25rem', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, backdropFilter: 'blur(10px)', transition: 'all 0.2s' }}
             onMouseEnter={e => (e.currentTarget.style.background = `${col.primary}44`)}
             onMouseLeave={e => (e.currentTarget.style.background = `${col.primary}22`)}
@@ -415,8 +512,10 @@ export default function SakuraGift({ site }: { site: Site }) {
                     const rot = l.rot;
 
                     return (
-                      <div
+                      <CanvasEditablePhoto
                         key={key}
+                        fieldId={key}
+                        bridge={editorBridge}
                         className={`memories-item col-${i % 4}`}
                         style={{
                           position: 'absolute',
@@ -431,16 +530,6 @@ export default function SakuraGift({ site }: { site: Site }) {
                           transition: 'transform 0.3s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.3s, z-index 0s',
                           zIndex: i + 1,
                           cursor: 'pointer',
-                        }}
-                        onMouseEnter={e => {
-                          e.currentTarget.style.transform = 'rotate(0deg) scale(1.12) translateY(-6px)';
-                          e.currentTarget.style.zIndex = '30';
-                          e.currentTarget.style.boxShadow = '0 18px 50px rgba(0,0,0,0.65)';
-                        }}
-                        onMouseLeave={e => {
-                          e.currentTarget.style.transform = `rotate(${rot}deg)`;
-                          e.currentTarget.style.zIndex = `${i + 1}`;
-                          e.currentTarget.style.boxShadow = '0 8px 28px rgba(0,0,0,0.45), 0 3px 8px rgba(0,0,0,0.2)';
                         }}
                       >
                         {/* Washi tape */}
@@ -509,15 +598,29 @@ export default function SakuraGift({ site }: { site: Site }) {
                             }}
                           />
                         )}
-                      </div>
+                      </CanvasEditablePhoto>
                     );
                   })}
                 </div>
 
                 {/* Caption */}
-                {g('memories_caption') && (
+                {(g('memories_caption') || editorBridge) && (
                   <div style={{ background: `linear-gradient(135deg, ${col.primary}18, ${col.secondary}15)`, border: `1.5px solid ${col.primary}44`, borderRadius: 20, padding: '1.4rem 2rem', lineHeight: 1.8, fontSize: '1rem', opacity: 0.95, textAlign: 'center', fontStyle: 'italic', animation: 'sgFadeIn 0.5s 0.6s ease both', marginTop: '2.5rem', maxWidth: 700, margin: '2.5rem auto 0' }}>
-                    "{g('memories_caption')}"
+                    <CanvasEditableText
+                      tag="div"
+                      fieldId="memories_caption"
+                      value={g('memories_caption')}
+                      fallback="Tulis keterangan foto kenangan..."
+                      displayValue={
+                        g('memories_caption')
+                          ? `"${g('memories_caption')}"`
+                          : 'Klik 2x untuk menulis keterangan foto kenangan...'
+                      }
+                      fontFamily={fnt('memories_caption')}
+                      multiline
+                      maxLength={200}
+                      bridge={editorBridge}
+                    />
                   </div>
                 )}
               </div>
@@ -536,12 +639,19 @@ export default function SakuraGift({ site }: { site: Site }) {
               'Selalu ada di sisimu 🤝',
               'Happy Birthday sayang 🎂',
             ];
-            const allMsgs = [...loveMessages];
-            for (const d of defaultMsgs) { if (allMsgs.length < 8) allMsgs.push(d); }
-            const leftMsgs  = allMsgs.slice(0, 4);
-            const rightMsgs = allMsgs.slice(4, 8);
+            const slotItems = Array.from({ length: 8 }, (_, idx) => {
+              const fieldId = `love_msg_${idx + 1}`;
+              return {
+                fieldId,
+                raw: g(fieldId),
+                fallback: defaultMsgs[idx],
+              };
+            });
+            const leftMsgs = slotItems.slice(0, 4);
+            const rightMsgs = slotItems.slice(4, 8);
+            const bucketFlowerSrc = isMedia(g('bucket_flower')) ? g('bucket_flower') : '/bucket_flower.png';
 
-            const BubbleLeft = ({ msg, i }: { msg: string; i: number }) => (
+            const BubbleLeft = ({ item, i }: { item: { fieldId: string; raw: string; fallback: string }; i: number }) => (
               <div className="bucket-bubble-item bucket-bubble" style={{
                 background: `linear-gradient(135deg, ${col.primary}38, ${col.secondary}28)`,
                 border: `1.5px solid ${col.primary}66`,
@@ -550,6 +660,7 @@ export default function SakuraGift({ site }: { site: Site }) {
                 fontSize: '1rem',
                 lineHeight: 1.6,
                 textAlign: 'right',
+                fontFamily: fnt(item.fieldId),
                 animation: `sgBubblePop 0.45s ${i * 0.12}s ease both`,
                 backdropFilter: 'blur(12px)',
                 boxShadow: `0 8px 24px ${col.primary}33`,
@@ -568,11 +679,20 @@ export default function SakuraGift({ site }: { site: Site }) {
                 e.currentTarget.style.background = `linear-gradient(135deg, ${col.primary}38, ${col.secondary}28)`;
               }}
               >
-                <span style={{ animation: `sgBubbleFloat ${2.2 + i * 0.35}s ease-in-out ${i * 0.1}s infinite`, display: 'inline-block', fontWeight: 500 }}>{msg}</span>
+                <CanvasEditableText
+                  tag="span"
+                  fieldId={item.fieldId}
+                  value={item.raw}
+                  fallback={item.fallback}
+                  fontFamily={fnt(item.fieldId)}
+                  maxLength={60}
+                  bridge={editorBridge}
+                  style={{ animation: `sgBubbleFloat ${2.2 + i * 0.35}s ease-in-out ${i * 0.1}s infinite`, display: 'inline-block', fontWeight: 500 }}
+                />
               </div>
             );
 
-            const BubbleRight = ({ msg, i }: { msg: string; i: number }) => (
+            const BubbleRight = ({ item, i }: { item: { fieldId: string; raw: string; fallback: string }; i: number }) => (
               <div className="bucket-bubble-item bucket-bubble" style={{
                 background: `linear-gradient(135deg, ${col.secondary}38, ${col.primary}28)`,
                 border: `1.5px solid ${col.primary}66`,
@@ -581,6 +701,7 @@ export default function SakuraGift({ site }: { site: Site }) {
                 fontSize: '1rem',
                 lineHeight: 1.6,
                 textAlign: 'left',
+                fontFamily: fnt(item.fieldId),
                 animation: `sgBubblePop 0.45s ${0.06 + i * 0.12}s ease both`,
                 backdropFilter: 'blur(12px)',
                 boxShadow: `0 8px 24px ${col.primary}33`,
@@ -599,7 +720,16 @@ export default function SakuraGift({ site }: { site: Site }) {
                 e.currentTarget.style.background = `linear-gradient(135deg, ${col.secondary}38, ${col.primary}28)`;
               }}
               >
-                <span style={{ animation: `sgBubbleFloat ${2.5 + i * 0.35}s ease-in-out ${i * 0.1}s infinite`, display: 'inline-block', fontWeight: 500 }}>{msg}</span>
+                <CanvasEditableText
+                  tag="span"
+                  fieldId={item.fieldId}
+                  value={item.raw}
+                  fallback={item.fallback}
+                  fontFamily={fnt(item.fieldId)}
+                  maxLength={60}
+                  bridge={editorBridge}
+                  style={{ animation: `sgBubbleFloat ${2.5 + i * 0.35}s ease-in-out ${i * 0.1}s infinite`, display: 'inline-block', fontWeight: 500 }}
+                />
               </div>
             );
 
@@ -620,24 +750,25 @@ export default function SakuraGift({ site }: { site: Site }) {
 
                   {/* KIRI — bubbles 1-4 */}
                   <div className="bucket-left-col" style={{ display: 'flex', flexDirection: 'column', gap: '1.6rem', alignItems: 'flex-end' }}>
-                    {leftMsgs.map((msg, i) => <BubbleLeft key={i} msg={msg} i={i} />)}
+                    {leftMsgs.map((item, i) => <BubbleLeft key={item.fieldId} item={item} i={i} />)}
                   </div>
 
                   {/* TENGAH (Top on mobile) — bunga besar */}
                   <div className="bucket-center-flower" style={{ textAlign: 'center', animation: 'sgFloat 3.5s ease-in-out infinite', padding: '1rem', position: 'relative' }}>
                     <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(circle, ${col.primary}33 0%, transparent 70%)`, filter: 'blur(20px)', zIndex: 0 }} />
-                    <div style={{ position: 'relative', zIndex: 1, transform: 'scale(1.15)', transition: 'transform 0.3s' }}
-                      onMouseEnter={e => (e.currentTarget.style.transform = 'scale(1.25) rotate(5deg)')}
-                      onMouseLeave={e => (e.currentTarget.style.transform = 'scale(1.15)')}
+                    <CanvasEditablePhoto
+                      fieldId="bucket_flower"
+                      bridge={editorBridge}
+                      style={{ position: 'relative', zIndex: 1, transform: 'scale(1.15)', transition: 'transform 0.3s', borderRadius: 20, padding: 6 }}
                     >
-                      <HardcodedBucketFlower src="/bucket_flower.png" fallback="💐" color={col.primary} />
-                    </div>
+                      <HardcodedBucketFlower key={bucketFlowerSrc} src={bucketFlowerSrc} fallback="💐" color={col.primary} />
+                    </CanvasEditablePhoto>
                     <div style={{ fontSize: '0.75rem', color: col.primary, opacity: 0.6, marginTop: '1rem', letterSpacing: '0.25em', fontWeight: 600 }}>✿ BUKET SPESIAL ✿</div>
                   </div>
 
                   {/* KANAN — bubbles 5-8 */}
                   <div className="bucket-right-col" style={{ display: 'flex', flexDirection: 'column', gap: '1.6rem', alignItems: 'flex-start' }}>
-                    {rightMsgs.map((msg, i) => <BubbleRight key={i} msg={msg} i={i} />)}
+                    {rightMsgs.map((item, i) => <BubbleRight key={item.fieldId} item={item} i={i} />)}
                   </div>
                 </div>
 
@@ -657,21 +788,49 @@ export default function SakuraGift({ site }: { site: Site }) {
               </div>
 
               {/* Slide content */}
-              {(slides.length > 0 ? slides : [{ photo: '', text: 'Isi foto dan cerita di halaman edit untuk slide ini 🌸' }]).map((slide, i) => (
-                <div key={i} className="slides-row" style={{ display: i === currentSlide ? 'flex' : 'none', gap: '2.5rem', alignItems: 'center', flexWrap: 'wrap', animation: 'sgFadeIn 0.4s ease forwards', marginBottom: '2rem' }}>
+              {(slides.length > 0 ? slides : [{ index: 1, photoKey: 'slide_1_photo', textKey: 'slide_1_text', photo: '', text: '' }]).map((slide, i) => (
+                <div key={slide.textKey} className="slides-row" style={{ display: i === currentSlide ? 'flex' : 'none', gap: '2.5rem', alignItems: 'center', flexWrap: 'wrap', animation: 'sgFadeIn 0.4s ease forwards', marginBottom: '2rem' }}>
                   {/* Photo — bigger */}
-                  <div className="slides-photo" style={{ flex: '0 0 auto', width: 'clamp(200px, 40%, 280px)' }}>
+                  <CanvasEditablePhoto
+                    fieldId={slide.photoKey}
+                    bridge={editorBridge}
+                    className="slides-photo"
+                    style={{ flex: '0 0 auto', width: 'clamp(200px, 40%, 280px)', borderRadius: 20 }}
+                  >
                     {isMedia(slide.photo) ? (
                       <img src={slide.photo} alt={`Slide ${i+1}`} style={{ width: '100%', borderRadius: 20, objectFit: 'cover', border: `3px solid ${col.primary}55`, boxShadow: `0 12px 40px ${col.primary}33, 0 4px 16px rgba(0,0,0,0.4)`, animation: 'sgSlideLeft 0.4s ease forwards' }} />
                     ) : (
-                      <div style={{ width: '100%', aspectRatio: '3/4', borderRadius: 20, background: `${col.primary}11`, border: `2px dashed ${col.primary}33`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '4rem', opacity: 0.4 }}>📷</div>
+                      <div style={{ width: '100%', aspectRatio: '3/4', borderRadius: 20, background: `${col.primary}11`, border: `2px dashed ${col.primary}33`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontSize: '3.2rem', opacity: 0.55 }}>
+                        <span>📷</span>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: col.primary }}>Foto Slide {slide.index}</span>
+                      </div>
                     )}
-                  </div>
+                  </CanvasEditablePhoto>
                   {/* Text — bigger */}
                   <div style={{ flex: 1, minWidth: 240, animation: 'sgSlideRight 0.4s ease forwards' }}>
                     <div style={{ width: 50, height: 4, background: `linear-gradient(90deg, ${col.primary}, transparent)`, borderRadius: 2, marginBottom: '1.25rem' }} />
-                    <p style={{ lineHeight: 2, fontSize: '1.1rem', opacity: 0.9, whiteSpace: 'pre-wrap', fontStyle: 'italic' }}>{slide.text}</p>
-                    <div style={{ marginTop: '1.5rem', color: col.primary, opacity: 0.6, fontSize: '0.9rem', fontWeight: 600 }}>— {g('from_name', 'Aku')} 🌸</div>
+                    <CanvasEditableText
+                      tag="p"
+                      fieldId={slide.textKey}
+                      value={slide.text}
+                      fallback={`Isi foto dan cerita untuk Slide ${slide.index} 🌸`}
+                      fontFamily={fnt(slide.textKey)}
+                      multiline
+                      maxLength={300}
+                      bridge={editorBridge}
+                      style={{ lineHeight: 2, fontSize: '1.1rem', opacity: 0.92, whiteSpace: 'pre-wrap', fontStyle: 'italic' }}
+                    />
+                    <CanvasEditableText
+                      tag="div"
+                      fieldId="from_name"
+                      value={g('from_name')}
+                      fallback="Aku"
+                      displayValue={`— ${g('from_name', 'Aku')} 🌸`}
+                      fontFamily={fnt('from_name')}
+                      maxLength={40}
+                      bridge={editorBridge}
+                      style={{ marginTop: '1.5rem', color: col.primary, opacity: 0.7, fontSize: '0.9rem', fontWeight: 600 }}
+                    />
                   </div>
                 </div>
               ))}
@@ -679,16 +838,16 @@ export default function SakuraGift({ site }: { site: Site }) {
               {/* Slide navigation */}
               {slides.length > 1 && (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1rem', marginTop: '1.5rem' }}>
-                  <button onClick={() => setCurrentSlide(s => Math.max(0, s - 1))} disabled={currentSlide === 0}
+                  <button onClick={() => { const next = Math.max(0, currentSlide - 1); setCurrentSlide(next); editorBridge?.onActiveSlideChange?.(next); }} disabled={currentSlide === 0}
                     style={{ padding: '0.7rem 1.5rem', background: `${col.primary}22`, border: `1px solid ${col.primary}44`, borderRadius: '999px', color: col.primary, cursor: 'pointer', opacity: currentSlide === 0 ? 0.3 : 1, fontSize: '1rem' }}>←</button>
                   <span style={{ fontSize: '0.9rem', opacity: 0.5 }}>{currentSlide + 1} / {slides.length}</span>
-                  <button onClick={() => setCurrentSlide(s => Math.min(slides.length - 1, s + 1))} disabled={currentSlide === slides.length - 1}
+                  <button onClick={() => { const next = Math.min(slides.length - 1, currentSlide + 1); setCurrentSlide(next); editorBridge?.onActiveSlideChange?.(next); }} disabled={currentSlide === slides.length - 1}
                     style={{ padding: '0.7rem 1.5rem', background: `${col.primary}22`, border: `1px solid ${col.primary}44`, borderRadius: '999px', color: col.primary, cursor: 'pointer', opacity: currentSlide === slides.length - 1 ? 0.3 : 1, fontSize: '1rem' }}>→</button>
                 </div>
               )}
               {slides.length > 1 && (
                 <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center', marginTop: '1rem' }}>
-                  {slides.map((_, i) => <div key={i} onClick={() => setCurrentSlide(i)} style={{ width: i === currentSlide ? 24 : 9, height: 9, borderRadius: 5, background: i === currentSlide ? col.primary : `${col.primary}44`, cursor: 'pointer', transition: 'all 0.3s' }} />)}
+                  {slides.map((_, i) => <div key={i} onClick={() => { setCurrentSlide(i); editorBridge?.onActiveSlideChange?.(i); }} style={{ width: i === currentSlide ? 24 : 9, height: 9, borderRadius: 5, background: i === currentSlide ? col.primary : `${col.primary}44`, cursor: 'pointer', transition: 'all 0.3s' }} />)}
                 </div>
               )}
             </div>
@@ -754,10 +913,27 @@ export default function SakuraGift({ site }: { site: Site }) {
                 </div>
 
                 {/* Song info */}
-                <h2 style={{ fontFamily: fnt('recipient_name'), fontSize: '1.4rem', color: col.primary, margin: '0 0 0.25rem', textShadow: `0 0 16px ${col.primary}66` }}>
-                  {g('song_title', 'Lagu Spesial')}
-                </h2>
-                <p style={{ opacity: 0.5, fontSize: '0.8rem', margin: '0 0 1.75rem' }}>Dipersembahkan oleh {g('from_name', 'Aku')} 🌸</p>
+                <CanvasEditableText
+                  tag="h2"
+                  fieldId="song_title"
+                  value={g('song_title')}
+                  fallback="Lagu Spesial"
+                  fontFamily={fnt('song_title')}
+                  maxLength={60}
+                  bridge={editorBridge}
+                  style={{ fontSize: '1.4rem', color: col.primary, margin: '0 0 0.25rem', textShadow: `0 0 16px ${col.primary}66` }}
+                />
+                <CanvasEditableText
+                  tag="p"
+                  fieldId="from_name"
+                  value={g('from_name')}
+                  fallback="Aku"
+                  displayValue={`Dipersembahkan oleh ${g('from_name', 'Aku')} 🌸`}
+                  fontFamily={fnt('from_name')}
+                  maxLength={40}
+                  bridge={editorBridge}
+                  style={{ opacity: 0.55, fontSize: '0.8rem', margin: '0 0 1.75rem' }}
+                />
 
                 {/* EQ bars */}
                 <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', alignItems: 'flex-end', height: 28, marginBottom: '1.75rem' }}>
@@ -790,7 +966,10 @@ export default function SakuraGift({ site }: { site: Site }) {
                       {isPlaying ? '⏸' : '▶'}
                     </button>
                   ) : (
-                    <div style={{ padding: '1rem', background: `${col.primary}11`, border: `1px dashed ${col.primary}33`, borderRadius: 12, opacity: 0.6, fontSize: '0.85rem' }}>
+                    <div
+                      onClick={() => editorBridge?.onSelectField('song')}
+                      style={{ padding: '1rem', background: `${col.primary}11`, border: `1px dashed ${col.primary}33`, borderRadius: 12, opacity: 0.7, fontSize: '0.85rem', cursor: editorBridge ? 'pointer' : 'default' }}
+                    >
                       🎵 Upload lagu di halaman edit
                     </div>
                   )}
@@ -837,7 +1016,7 @@ export default function SakuraGift({ site }: { site: Site }) {
             ))}
           </div>
           {/* Song title */}
-          <span style={{ fontSize: '0.78rem', color: col.text, opacity: 0.85, maxWidth: 120, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+          <span style={{ fontFamily: fnt('song_title'), fontSize: '0.78rem', color: col.text, opacity: 0.85, maxWidth: 120, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
             {g('song_title', 'Lagu Spesial')}
           </span>
           {/* Play/Pause */}

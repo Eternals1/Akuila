@@ -1,0 +1,376 @@
+/* Pure white studio pricing stage with rising bottom template pile */
+.section {
+  position: relative;
+  background: var(--bg-dark);
+  padding: 2.75rem var(--gutter-x) 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--divider);
+}
+
+.container {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  will-change: opacity, transform;
+}
+
+/* Unified 3-Column × 3-Row Constellation Grid flanking 35K */
+.constellation {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-rows: auto auto auto;
+  align-items: center;
+  row-gap: 2rem;
+  column-gap: var(--grid-gutter);
+  padding-bottom: 1.25rem;
+}
+
+.centerHero {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0.25rem 1.25rem;
+}
+
+/* Visual order places 35K on top and subtitle directly beneath while keeping h2 first in DOM */
+.priceGiant {
+  order: 1;
+  font-family: var(--font-primary);
+  font-size: clamp(5.5rem, 11.8vw, 9.6rem);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.052em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.subtitle {
+  order: 2;
+  font-family: var(--font-primary);
+  font-size: var(--text-lead);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.024em;
+  color: var(--text-secondary);
+  margin-top: 0.75rem;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.ctaWrap {
+  order: 3;
+  margin-top: 1.45rem;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.btnMakeSurprise {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--btn-ink-bg);
+  color: var(--btn-ink-text);
+  padding: 0.92rem 2.05rem;
+  border-radius: var(--radius-full);
+  font-weight: 600;
+  font-size: var(--text-body);
+  letter-spacing: -0.012em;
+  box-shadow: 0 10px 24px -6px rgba(17, 17, 19, 0.26);
+  transition:
+    background-color 180ms ease-out,
+    box-shadow 280ms var(--ease-ramp);
+}
+
+.btnMakeSurprise:hover {
+  background: var(--btn-ink-hover);
+  box-shadow: 0 14px 30px -6px rgba(17, 17, 19, 0.34);
+}
+
+/* 6 Flanking Small Benefit Notes */
+.benefitNote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  max-width: 225px;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.benefitNoteRight {
+  align-items: flex-end;
+  text-align: right;
+  justify-self: end;
+}
+
+.slotLeftTop {
+  grid-column: 1;
+  grid-row: 1;
+  margin-left: clamp(2rem, 5.2vw, 5.5rem);
+}
+
+.slotRightTop {
+  grid-column: 3;
+  grid-row: 1;
+  margin-right: clamp(2rem, 5.2vw, 5.5rem);
+}
+
+.slotLeftMid {
+  grid-column: 1;
+  grid-row: 2;
+  margin-left: clamp(0.75rem, 2.4vw, 2.5rem);
+}
+
+.slotRightMid {
+  grid-column: 3;
+  grid-row: 2;
+  margin-right: clamp(0.75rem, 2.4vw, 2.5rem);
+}
+
+.slotLeftLow {
+  grid-column: 1;
+  grid-row: 3;
+  margin-left: 0;
+}
+
+.slotRightLow {
+  grid-column: 3;
+  grid-row: 3;
+  margin-right: 0;
+}
+
+.cornerArrow {
+  color: var(--primary);
+  margin-bottom: 0.38rem;
+  flex-shrink: 0;
+}
+
+.cornerArrowMirror {
+  transform: scaleX(-1);
+}
+
+.benefitTitle {
+  font-family: var(--font-primary);
+  font-size: var(--text-body-sm);
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  margin-bottom: 0.14rem;
+}
+
+.benefitDetail {
+  font-family: var(--font-primary);
+  font-size: var(--text-tag);
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+/* Rising Bottom Template Card Pile (cropped cleanly at section horizon like reference) */
+.pileHorizon {
+  position: relative;
+  width: 100%;
+  max-width: 1180px;
+  height: 305px;
+  margin-top: 1.1rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: visible;
+}
+
+.pileTrack {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  transform: translateY(48px);
+}
+
+.pileSlot {
+  position: relative;
+  z-index: var(--z, 1);
+  margin-left: clamp(-54px, -4vw, -30px);
+  opacity: 0;
+  will-change: transform, opacity;
+  transform:
+    translate3d(0, calc(var(--rest-y, 0px) + var(--rise, 0px)), 0)
+    rotate(var(--rot, 0deg));
+}
+
+.pileSlot:first-child {
+  margin-left: 0;
+}
+
+.pileSlot:hover,
+.pileSlot:focus-within {
+  z-index: 20;
+}
+
+.pilePlate {
+  width: clamp(190px, 19.6vw, 264px);
+  aspect-ratio: 4 / 4.55;
+  border-radius: 1.5rem;
+  border: none;
+  overflow: hidden;
+  display: flex;
+  background: #141416;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: transform, box-shadow;
+  box-shadow:
+    0 4px 12px rgba(15, 18, 24, 0.09),
+    0 20px 42px -8px rgba(15, 18, 24, 0.22),
+    0 38px 72px -14px rgba(15, 18, 24, 0.24);
+  transition:
+    transform 460ms var(--ease-ramp),
+    box-shadow 460ms var(--ease-ramp);
+}
+
+.pileSlot:hover .pilePlate,
+.pileSlot:focus-within .pilePlate {
+  transform: translate3d(0, -18px, 0) scale(1.035);
+  box-shadow:
+    0 10px 24px rgba(15, 18, 24, 0.12),
+    0 30px 58px -10px rgba(15, 18, 24, 0.28),
+    0 50px 90px -16px rgba(15, 18, 24, 0.3);
+}
+
+.pilePreviewInner {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+}
+
+@media (max-width: 960px) {
+  .section {
+    padding: 2.25rem var(--gutter-x) 0;
+  }
+
+  .constellation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+    row-gap: 1.35rem;
+    column-gap: 1.25rem;
+    max-width: 580px;
+    margin: 0 auto;
+  }
+
+  .centerHero {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin-bottom: 0.75rem;
+    padding: 0;
+  }
+
+  .benefitNote {
+    max-width: none;
+  }
+
+  .slotLeftTop,
+  .slotRightTop,
+  .slotLeftMid,
+  .slotRightMid,
+  .slotLeftLow,
+  .slotRightLow {
+    grid-column: auto;
+    grid-row: auto;
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .benefitNoteRight {
+    align-items: flex-start;
+    text-align: left;
+    justify-self: start;
+  }
+
+  .cornerArrowMirror {
+    transform: none;
+  }
+
+  .pileHorizon {
+    height: 230px;
+    margin-top: 0.75rem;
+  }
+
+  .pilePlate {
+    width: 164px;
+  }
+
+  .pileSlot {
+    margin-left: -34px;
+  }
+}
+
+@media (max-width: 560px) {
+  .section {
+    padding: 2rem var(--gutter-x) 0;
+  }
+
+  .priceGiant {
+    font-size: clamp(4.25rem, 17vw, 5.8rem);
+  }
+
+  .subtitle {
+    margin-top: 0.55rem;
+  }
+
+  .ctaWrap {
+    margin-top: 1.15rem;
+  }
+
+  .btnMakeSurprise {
+    padding: 0.85rem 1.75rem;
+    font-size: var(--text-body-sm);
+  }
+
+  .constellation {
+    row-gap: 1.1rem;
+    column-gap: 0.95rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .pileHorizon {
+    height: 176px;
+    margin-top: 0.5rem;
+  }
+
+  .pileTrack {
+    transform: translateY(36px);
+  }
+
+  .pilePlate {
+    width: clamp(104px, 28vw, 134px);
+    border-radius: 1.1rem;
+  }
+
+  .pileSlot {
+    margin-left: clamp(-42px, -9.2vw, -26px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .priceGiant,
+  .subtitle,
+  .ctaWrap,
+  .benefitNote,
+  .pileSlot {
+    opacity: 1 !important;
+  }
+
+  .pileSlot {
+    transform: translate3d(0, var(--rest-y, 0px), 0) rotate(var(--rot, 0deg)) !important;
+  }
+}

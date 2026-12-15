@@ -18,6 +18,7 @@ function isStandalonePage(pathname: string): boolean {
 function Layout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const standalone = isStandalonePage(pathname);
+  const isHome = pathname === '/';
   const { language, user } = useAuth();
   const tr = (id: string, en: string) => (language === 'id' ? id : en);
 
@@ -28,7 +29,12 @@ function Layout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Navbar />
-      <main style={{ paddingTop: '72px', minHeight: 'calc(100vh - 72px)' }}>
+      <main
+        style={{
+          paddingTop: isHome ? 0 : '76px',
+          minHeight: isHome ? '100vh' : 'calc(100vh - 76px)',
+        }}
+      >
         {children}
       </main>
       <footer
@@ -36,44 +42,46 @@ function Layout({ children }: { children: React.ReactNode }) {
           background: 'var(--bg-darker)',
           borderTop: '1px solid var(--divider)',
           color: 'var(--text-secondary)',
-          padding: '3.5rem 1.5rem 2.5rem',
+          padding: 'clamp(2.5rem, 5vw, 3.75rem) var(--gutter-x) 2rem',
         }}
       >
         <div
           style={{
-            maxWidth: '1160px',
+            maxWidth: 'var(--container-max)',
             margin: '0 auto',
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '2.5rem',
-            paddingBottom: '2.5rem',
+            gap: '2rem 2.5rem',
+            paddingBottom: '2rem',
             borderBottom: '1px solid var(--divider)',
           }}
         >
-          <div style={{ maxWidth: '340px' }}>
+          <div style={{ maxWidth: '360px' }}>
             <Link
               href="/"
               style={{
-                fontFamily: 'var(--font-serif)',
-                fontSize: '1.65rem',
+                fontFamily: 'var(--font-primary)',
+                fontSize: '1.35rem',
                 fontWeight: 600,
-                fontStyle: 'italic',
+                letterSpacing: '-0.03em',
                 color: 'var(--text-primary)',
-                display: 'inline-block',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
                 marginBottom: '0.65rem',
               }}
             >
-              Akuila
+              <span>Akuila</span>
             </Link>
             <p style={{ fontSize: 'var(--text-body-sm)', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
               {tr(
-                'Studio hadiah digital interaktif dengan foto kenangan, musik latar, tautan personal, dan kartu QR siap cetak.',
-                'Interactive digital keepsake studio with photo memories, background audio, personal links, and printable QR cards.'
+                'Platform hadiah digital interaktif dengan foto kenangan, musik latar, tautan personal, dan kartu QR siap cetak.',
+                'Interactive digital keepsake platform with photo memories, background audio, personal links, and printable QR cards.'
               )}
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '3rem', flexWrap: 'wrap', justifyContent: 'flex-start' }}>
+          <div style={{ display: 'flex', gap: '3.5rem', flexWrap: 'wrap', justifyContent: 'flex-start' }}>
             <div>
               <p style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 'var(--text-body-sm)', marginBottom: '0.75rem' }}>
                 {tr('Platform', 'Platform')}
@@ -102,7 +110,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 
         <div
           style={{
-            maxWidth: '1160px',
+            maxWidth: 'var(--container-max)',
             margin: '1.5rem auto 0',
             display: 'flex',
             justifyContent: 'space-between',
@@ -114,7 +122,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           }}
         >
           <span>© 2026 Akuila Indonesia. {tr('Hak cipta dilindungi.', 'All rights reserved.')}</span>
-          <span>{tr('Bayar sekali, aktif tanpa biaya bulanan.', 'One-time payment, no monthly subscriptions.')}</span>
+          <span>{tr('Rp 35.000 per template — sekali bayar, aktif tanpa biaya bulanan.', 'Rp 35,000 per template — one-time payment, zero monthly fees.')}</span>
         </div>
       </footer>
     </>

@@ -1,0 +1,119 @@
+'use client';
+
+import React, { useEffect } from 'react';
+import { X } from 'lucide-react';
+import type { Template, TemplateCategory } from '@/data/templates';
+import TemplateQuickPreview from '@/components/TemplateQuickPreview';
+import styles from './TemplatePreviewModal.module.css';
+
+export const TEMPLATE_CATEGORY_LABELS: Record<
+  TemplateCategory,
+  { id: string; en: string }
+> = {
+  gift: { id: 'Gift', en: 'Gift' },
+  greeting: { id: 'Greeting Card', en: 'Greeting Card' },
+  wedding: { id: 'Wedding', en: 'Wedding' },
+};
+
+interface TemplatePreviewModalProps {
+  template: Template;
+  schemeIndex?: number;
+  language: 'id' | 'en';
+  onClose: () => void;
+  onSelectTemplate: (templateId: string) => void;
+}
+
+const formatIdr = (price: number) =>
+  new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+  }).format(price);
+
+export default function TemplatePreviewModal({
+  template,
+  schemeIndex = 0,
+  language,
+  onClose,
+  onSelectTemplate,
+}: TemplatePreviewModalProps) {
+  const tr = (id: string, en: string) => (language === 'id' ? id : en);
+
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className={styles.overlay}
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="template-preview-title"
+    >
+      <div className={styles.dialog} onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          className={styles.closeBtn}
+          onClick={onClose}
+          aria-label={tr('Tutup pratinjau', 'Close preview')}
+        >
+          <X size={18} strokeWidth={1.85} />
+        </button>
+
+        <div className={styles.stageOuter}>
+          <div className={styles.stageCanvas}>
+            <TemplateQuickPreview
+              template={template}
+              language={language}
+              schemeIndex={schemeIndex}
+            />
+          </div>
+        </div>
+
+        <div className={styles.infoCol}>
+          <div className={styles.headBlock}>
+            <h2 id="template-preview-title" className={styles.title}>
+              {template.name[language]}
+            </h2>
+            <p className={styles.typeLine}>
+              {TEMPLATE_CATEGORY_LABELS[template.category][language]}
+            </p>
+          </div>
+
+          <div className={styles.featureSection}>
+            <p className={styles.featureHeading}>
+              {tr('Yang termasuk di template ini', 'Included in this template')}
+            </p>
+            <ul className={styles.bulletList}>
+              {template.features.map((feature, idx) => (
+                <li key={idx} className={styles.bulletPoint}>
+                  {feature[language]}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className={styles.actionBlock}>
+            <div className={styles.priceRow}>
+              <span className={styles.priceLabel}>{tr('Harga', 'Price')}</span>
+              <span className={styles.priceValue}>{formatIdr(template.price)}</span>
+            </div>
+
+            <button
+              type="button"
+              className={styles.customizeBtn}
+              onClick={() => onSelectTemplate(template.id)}
+            >
+              {tr('Kustomisasi Template Ini', 'Customize this template')}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

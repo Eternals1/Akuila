@@ -1,22 +1,66 @@
-/* Local Gilroy Typeface Declarations */
+/* Self-Hosted SF Pro Display Typeface Declarations (Thin 200 through Black 900) */
 @font-face {
-  font-family: 'Gilroy';
-  src: url('/fonts/Gilroy-Light.ttf') format('truetype');
+  font-family: 'SF Pro Display';
+  src: local('SF Pro Display Thin'), local('SF Pro Text Thin'), url('/fonts/SFProDisplay-200.woff') format('woff');
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'SF Pro Display';
+  src: local('SF Pro Display Light'), local('SF Pro Text Light'), url('/fonts/SFProDisplay-300.woff') format('woff');
   font-weight: 300;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Gilroy';
-  src: url('/fonts/Gilroy-Regular.ttf') format('truetype');
+  font-family: 'SF Pro Display';
+  src: local('SF Pro Display'), local('SF Pro Text'), url('/fonts/SFProDisplay-400.woff') format('woff');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Gilroy';
-  src: url('/fonts/Gilroy-Medium.ttf') format('truetype');
+  font-family: 'SF Pro Display';
+  src: local('SF Pro Display Medium'), local('SF Pro Text Medium'), url('/fonts/SFProDisplay-500.woff') format('woff');
   font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'SF Pro Display';
+  src: local('SF Pro Display Semibold'), local('SF Pro Text Semibold'), url('/fonts/SFProDisplay-600.woff') format('woff');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'SF Pro Display';
+  src: local('SF Pro Display Bold'), local('SF Pro Text Bold'), url('/fonts/SFProDisplay-700.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'SF Pro Display';
+  src: local('SF Pro Display Heavy'), local('SF Pro Text Heavy'), url('/fonts/SFProDisplay-800.woff') format('woff');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'SF Pro Display';
+  src: local('SF Pro Display Black'), local('SF Pro Text Black'), url('/fonts/SFProDisplay-900.woff') format('woff');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Legacy font aliases preserved strictly for custom typography inside user gift templates */
+@font-face {
+  font-family: 'Gilroy';
+  src: url('/fonts/Gilroy-Regular.ttf') format('truetype');
+  font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
@@ -35,22 +79,6 @@
   font-display: swap;
 }
 @font-face {
-  font-family: 'Gilroy';
-  src: url('/fonts/Gilroy-ExtraBold.ttf') format('truetype');
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Gilroy';
-  src: url('/fonts/Gilroy-Heavy.ttf') format('truetype');
-  font-weight: 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* Outfit alias kept solely for backward compatibility inside user gift templates */
-@font-face {
   font-family: 'Outfit';
   src: url('/fonts/Gilroy-Regular.ttf') format('truetype');
   font-weight: 400;
@@ -62,62 +90,78 @@
   font-weight: 700;
   font-display: swap;
 }
-@font-face {
-  font-family: 'Outfit';
-  src: url('/fonts/Gilroy-ExtraBold.ttf') format('truetype');
-  font-weight: 800;
-  font-display: swap;
-}
 
 /* Design System Contract Tokens (see DESIGN.md) */
 :root {
-  --font-serif: var(--font-display, Georgia), 'Newsreader', Georgia, serif;
-  --font-primary: 'Gilroy', var(--font-gilroy, sans-serif), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-outfit: var(--font-primary);
+  --font-sf: 'SF Pro Display', var(--font-sf-pro, -apple-system), -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  --font-primary: var(--font-sf);
+  --font-serif: var(--font-sf);
+  --font-outfit: var(--font-sf);
 
-  /* Type Scale */
-  --text-display: clamp(2.5rem, 4.8vw, 3.85rem);
-  --text-h1: clamp(1.85rem, 3.2vw, 2.65rem);
-  --text-h2: clamp(1.45rem, 2.4vw, 2rem);
-  --text-h3: clamp(1.125rem, 1.6vw, 1.35rem);
+  /* Golden Ratio (φ = 1.618) & 12-Column Grid System */
+  --phi: 1.618;
+  --phi-half: 1.272;
+  --container-max: 1320px;
+  --container-nav: 1360px;
+  --container-narrow: 1140px;
+  --gutter-x: clamp(1rem, 3vw, 2.5rem);
+  --grid-gutter: 1.5rem;
+
+  /* Golden Ratio Spatial Rhythm (8px base × φ^n) */
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.618rem;
+  --space-4: 2.618rem;
+  --space-5: 4.236rem;
+  --space-6: 6.854rem;
+
+  /* Golden Ratio Modular Type Scale (Base = 1rem / 16px, step = × 1.618 or ÷ 1.618)
+     φ^3 = 4.236rem (67.8px) | φ^2 = 2.618rem (41.9px) | φ^1 = 1.618rem (25.9px)
+     φ^0.5 = 1.272rem (20.4px) | φ^0 = 1rem (16px) | φ^-0.5 = 0.786rem (12.6px) */
+  --text-display: clamp(2.05rem, 4.7vw, 4.236rem);
+  --text-h1: clamp(1.618rem, 2.9vw, 2.618rem);
+  --text-lead: clamp(1.0625rem, 1.7vw, 1.618rem);
+  --text-h2: clamp(1.272rem, 1.85vw, 1.618rem);
+  --text-h3: clamp(1.0625rem, 1.35vw, 1.272rem);
   --text-h4: 1.0625rem;
-  --text-body-lg: 1.0625rem;
-  --text-body: 0.96875rem;
-  --text-body-sm: 0.9rem;
-  --text-caption: 0.84375rem;
-  --text-tag: 0.78125rem;
+  --text-body-lg: 1.272rem;
+  --text-body: 1rem;
+  --text-body-sm: 0.9375rem;
+  --text-caption: 0.875rem;
+  --text-tag: 0.786rem;
 
-  /* Line Heights */
-  --leading-tight: 1.12;
-  --leading-snug: 1.38;
-  --leading-normal: 1.62;
-  --leading-relaxed: 1.75;
+  /* Golden Ratio Line Heights */
+  --leading-tight: 1.08;
+  --leading-snug: 1.32;
+  --leading-normal: 1.618;
+  --leading-relaxed: 1.72;
 
   /* Weights */
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
   --weight-bold: 700;
-  --weight-extrabold: 800;
+  --weight-extrabold: 700;
 
-  /* Tracking */
-  --tracking-tight: -0.025em;
-  --tracking-normal: 0;
-  --tracking-wide: 0.02em;
+  /* Tracking (SF Pro optical tracking) */
+  --tracking-tight: -0.032em;
+  --tracking-normal: -0.008em;
+  --tracking-wide: 0.015em;
 
   /* Radii by element role */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 14px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 24px;
   --radius-full: 9999px;
 
-  /* Easing (crisp ease-out, no bounce) */
-  --transition-fast: 150ms ease-out;
-  --transition-base: 220ms ease-out;
+  /* Motion: Speed-ramp ease (gentle start, brisk middle, comfortable settle, zero overshoot) */
+  --ease-ramp: cubic-bezier(0.42, 0.02, 0.16, 1);
+  --transition-fast: 180ms ease-out;
+  --transition-base: 320ms var(--ease-ramp);
 }
 
-/* Light Theme (Default: Crisp Gallery Cotton Paper) */
+/* Light Theme (Default: Pure White Gallery Studio) */
 :root,
 [data-theme="light"] {
   --primary: #B91C47;
@@ -133,22 +177,29 @@
   --secondary-border: #B8DCCF;
   --accent: #1B5E4B;
 
-  --bg-dark: #FAFAFA;
-  --bg-darker: #F4F4F5;
+  --btn-ink-bg: #111113;
+  --btn-ink-hover: #27272A;
+  --btn-ink-text: #FFFFFF;
+  --btn-soft-bg: #F3F4F6;
+  --btn-soft-hover: #E7E8EC;
+  --btn-soft-text: #111113;
+
+  --bg-dark: #FFFFFF;
+  --bg-darker: #F5F5F7;
   --bg-card: #FFFFFF;
-  --bg-card-hover: #F9F9FB;
+  --bg-card-hover: #FAFAFB;
   --bg-input: #FFFFFF;
-  --bg-section-alt: #F4F4F5;
+  --bg-section-alt: #F5F5F7;
 
-  --border: #E4E4E7;
-  --border-strong: #D4D4D8;
-  --border-focus: #B91C47;
-  --card-border: #E4E4E7;
-  --divider: #E4E4E7;
+  --border: #E6E6EB;
+  --border-strong: #D4D4DC;
+  --border-focus: #111113;
+  --card-border: #E6E6EB;
+  --divider: #ECECF0;
 
-  --text-primary: #141416;
-  --text-secondary: #484852;
-  --text-muted: #5A5A64;
+  --text-primary: #111113;
+  --text-secondary: #48484F;
+  --text-muted: #58585E;
 
   --success: #1B5E4B;
   --success-soft: #E6F2EE;
@@ -157,30 +208,29 @@
   --error: #B91C1C;
   --error-soft: #FEE2E2;
 
-  --shadow-sm: 0 1px 2px rgba(20, 20, 22, 0.05);
-  --shadow-md: 0 4px 12px rgba(20, 20, 22, 0.06);
-  --shadow-lg: 0 14px 32px rgba(20, 20, 22, 0.08);
+  --shadow-sm: 0 1px 2px rgba(17, 17, 19, 0.04);
+  --shadow-md: 0 6px 18px rgba(17, 17, 19, 0.06);
+  --shadow-lg: 0 18px 40px rgba(17, 17, 19, 0.09);
   --card-shadow: none;
-  --card-shadow-hover: 0 6px 20px rgba(20, 20, 22, 0.06);
+  --card-shadow-hover: 0 10px 26px rgba(17, 17, 19, 0.07);
 
-  --overlay-bg: rgba(20, 20, 22, 0.56);
+  --overlay-bg: rgba(17, 17, 19, 0.52);
   --drawer-bg: #FFFFFF;
-  --drawer-border: #E4E4E7;
+  --drawer-border: #ECECF0;
 
-  --nav-bg: #FAFAFA;
-  --nav-bg-scrolled: #FFFFFF;
-  --nav-border-scrolled: #E4E4E7;
+  --nav-bg: transparent;
+  --nav-bg-scrolled: rgba(255, 255, 255, 0.78);
 
-  --scrollbar-track: #F4F4F5;
-  --scrollbar-thumb: #D4D4D8;
+  --scrollbar-track: #F5F5F7;
+  --scrollbar-thumb: #D4D4DC;
   --scrollbar-thumb-hover: #A1A1AA;
   --selection-bg: #FCE7EE;
   --selection-color: #881337;
 
-  --modal-overlay: rgba(20, 20, 22, 0.58);
+  --modal-overlay: rgba(17, 17, 19, 0.54);
   --modal-bg: #FFFFFF;
-  --modal-border: #E4E4E7;
-  --modal-shadow: 0 20px 44px rgba(20, 20, 22, 0.14);
+  --modal-border: #E6E6EB;
+  --modal-shadow: 0 24px 56px rgba(17, 17, 19, 0.16);
 }
 
 /* Dark Theme (Neutral Charcoal Studio) */
@@ -198,22 +248,29 @@
   --secondary-border: rgba(63, 163, 132, 0.32);
   --accent: #3FA384;
 
+  --btn-ink-bg: #F4F4F5;
+  --btn-ink-hover: #FFFFFF;
+  --btn-ink-text: #111113;
+  --btn-soft-bg: #26262B;
+  --btn-soft-hover: #303036;
+  --btn-soft-text: #F4F4F5;
+
   --bg-dark: #1C1C1E;
-  --bg-darker: #161618;
-  --bg-card: #242427;
-  --bg-card-hover: #2A2A2E;
-  --bg-input: #1E1E21;
-  --bg-section-alt: #202023;
+  --bg-darker: #171719;
+  --bg-card: #242428;
+  --bg-card-hover: #2A2A2F;
+  --bg-input: #1F1F23;
+  --bg-section-alt: #212125;
 
-  --border: #34343A;
-  --border-strong: #45454D;
-  --border-focus: #E8527A;
-  --card-border: #34343A;
-  --divider: #303036;
+  --border: #323238;
+  --border-strong: #43434B;
+  --border-focus: #F4F4F5;
+  --card-border: #323238;
+  --divider: #2C2C32;
 
-  --text-primary: #F4F4F5;
-  --text-secondary: #C4C4CC;
-  --text-muted: #9E9EA8;
+  --text-primary: #F5F5F7;
+  --text-secondary: #C6C6CE;
+  --text-muted: #A0A0AA;
 
   --success: #3FA384;
   --success-soft: rgba(63, 163, 132, 0.16);
@@ -222,19 +279,18 @@
   --error: #F87171;
   --error-soft: rgba(248, 113, 113, 0.16);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.32);
-  --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.48);
   --card-shadow: none;
-  --card-shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.32);
+  --card-shadow-hover: 0 10px 26px rgba(0, 0, 0, 0.36);
 
   --overlay-bg: rgba(0, 0, 0, 0.72);
-  --drawer-bg: #202023;
-  --drawer-border: #34343A;
+  --drawer-bg: #202024;
+  --drawer-border: #323238;
 
-  --nav-bg: #1C1C1E;
-  --nav-bg-scrolled: #1C1C1E;
-  --nav-border-scrolled: #34343A;
+  --nav-bg: transparent;
+  --nav-bg-scrolled: rgba(28, 28, 30, 0.78);
 
   --scrollbar-track: #1C1C1E;
   --scrollbar-thumb: #3C3C44;
@@ -243,9 +299,9 @@
   --selection-color: #FFFFFF;
 
   --modal-overlay: rgba(0, 0, 0, 0.74);
-  --modal-bg: #242427;
-  --modal-border: #34343A;
-  --modal-shadow: 0 24px 48px rgba(0, 0, 0, 0.52);
+  --modal-bg: #242428;
+  --modal-border: #323238;
+  --modal-shadow: 0 24px 52px rgba(0, 0, 0, 0.56);
 }
 
 /* Reset & Base */
@@ -278,21 +334,21 @@ body {
   line-height: var(--leading-normal);
   letter-spacing: var(--tracking-normal);
   scroll-behavior: smooth;
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background-color var(--transition-base), color var(--transition-base);
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-serif);
+  font-family: var(--font-primary);
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-tight);
   color: var(--text-primary);
 }
 
-h1 { font-size: var(--text-h1); font-weight: 500; }
-h2 { font-size: var(--text-h2); font-weight: 500; }
-h3 { font-size: var(--text-h3); font-weight: 600; font-family: var(--font-primary); }
-h4 { font-size: var(--text-h4); font-weight: 600; font-family: var(--font-primary); }
+h1 { font-size: var(--text-h1); font-weight: 600; }
+h2 { font-size: var(--text-h2); font-weight: 600; }
+h3 { font-size: var(--text-h3); font-weight: 600; }
+h4 { font-size: var(--text-h4); font-weight: 600; }
 
 p {
   font-size: var(--text-body);
@@ -350,11 +406,11 @@ select:focus-visible {
 /* Base Components */
 .container {
   width: 100%;
-  max-width: 1160px;
+  max-width: var(--container-max);
   margin-left: auto;
   margin-right: auto;
-  padding-left: 1.5rem;
-  padding-right: 1.5rem;
+  padding-left: var(--gutter-x);
+  padding-right: var(--gutter-x);
 }
 
 .sr-only {
@@ -374,19 +430,19 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.7rem 1.35rem;
-  border-radius: var(--radius-sm);
+  padding: 0.72rem 1.45rem;
+  border-radius: var(--radius-full);
   font-weight: 600;
   font-size: var(--text-body-sm);
   transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), opacity var(--transition-fast);
 }
 
 .btn-primary {
-  background: var(--primary);
-  color: #FFFFFF;
+  background: var(--btn-ink-bg);
+  color: var(--btn-ink-text);
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--primary-hover);
+  background: var(--btn-ink-hover);
 }
 .btn-primary:disabled {
   opacity: 0.5;
@@ -394,13 +450,13 @@ select:focus-visible {
 }
 
 .btn-secondary {
-  background: var(--bg-card);
-  color: var(--text-primary);
-  border: 1px solid var(--border-strong);
+  background: var(--btn-soft-bg);
+  color: var(--btn-soft-text);
+  border: 1px solid var(--border);
 }
 .btn-secondary:hover:not(:disabled) {
-  background: var(--bg-section-alt);
-  border-color: var(--text-primary);
+  background: var(--btn-soft-hover);
+  border-color: var(--border-strong);
 }
 
 .btn-ghost {
@@ -428,7 +484,7 @@ input[type="date"],
 textarea,
 select {
   width: 100%;
-  padding: 0.7rem 0.9rem;
+  padding: 0.72rem 0.95rem;
   background-color: var(--bg-input);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -450,11 +506,11 @@ input::placeholder, textarea::placeholder {
 /* Select dropdown dark/light readability */
 [data-theme="light"] select option {
   background-color: #FFFFFF;
-  color: #141416;
+  color: #111113;
 }
 [data-theme="dark"] select option {
-  background-color: #242427;
-  color: #F4F4F5;
+  background-color: #242428;
+  color: #F5F5F7;
 }
 
 /* Functional & Template Keyframes */

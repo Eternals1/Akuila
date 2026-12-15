@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -21,60 +21,26 @@ import { useAuth } from '@/contexts/AuthContext';
 import * as storage from '@/lib/storage';
 import { getTemplateById } from '@/data/templates';
 import { getDisplaySitePath, getPublicSiteUrl } from '@/lib/siteUrl';
+import { downloadShapedQrPng } from '@/lib/shapedQr';
+import ShapedQrCode from '@/components/ShapedQrCode';
 import type { Site } from '@/types';
 import styles from './dashboard.module.css';
 
-const SHAPE_CLIP_PATHS: Record<string, string> = {
-  square: 'M0,0 H220 V220 H0 Z',
-  rounded: 'M22,0 H198 Q220,0 220,22 V198 Q220,220 198,220 H22 Q0,220 0,198 V22 Q0,0 22,0 Z',
-  heart: 'M110,198 C66,176 0,143 0,88 C0,55 22,33 55,33 C71,33 88,42 110,60 C132,42 148,33 165,33 C198,33 220,55 220,88 C220,143 154,176 110,198 Z',
-  star: 'M110,11 L134,79 L209,79 L146,121 L170,189 L110,148 L50,189 L74,121 L11,79 L86,79 Z',
-  diamond: 'M110,5 L215,110 L110,215 L5,110 Z',
-  circle: 'M110,0 A110,110 0 1,1 110,220 A110,110 0 1,1 110,0 Z',
-};
-
 function QrModal({ site, onClose, tr }: { site: Site; onClose: () => void; tr: (id: string, en: string) => string }) {
-  const qrRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   const url = getPublicSiteUrl(site.slug);
 
-  useEffect(() => {
-    let cancelled = false;
-    const qrConfig = site.qrConfig;
-    const shape = qrConfig?.shape || 'rounded';
-
-    import('qr-code-styling').then(({ default: QRCodeStyling }) => {
-      if (cancelled || !qrRef.current) return;
-      const qr = new QRCodeStyling({
-        width: 210,
-        height: 210,
-        margin: 10,
-        type: 'svg',
-        data: url,
-        dotsOptions: {
-          color: qrConfig?.foreground ?? '#141416',
-          type: shape === 'circle' ? 'dots' : shape === 'square' || shape === 'diamond' ? 'square' : 'rounded',
-        },
-        backgroundOptions: { color: qrConfig?.background ?? '#FFFFFF' },
-        cornersSquareOptions: { type: 'extra-rounded', color: qrConfig?.cornerColor ?? qrConfig?.foreground ?? '#141416' },
-        cornersDotOptions: { color: qrConfig?.cornerColor ?? qrConfig?.foreground ?? '#141416' },
-      });
-      qrRef.current.innerHTML = '';
-      qr.append(qrRef.current);
-      (qrRef.current as any).__qr = qr;
-    });
-
-    return () => {
-      cancelled = true;
-      if (qrRef.current) qrRef.current.innerHTML = '';
-    };
-  }, [site, url]);
-
   const handleDownload = () => {
-    const qr = (qrRef.current as any)?.__qr;
-    if (qr) {
-      qr.download({ name: `qr-${site.slug}`, extension: 'png' });
-    }
+    void downloadShapedQrPng(
+      {
+        data: url,
+        shape: site.qrConfig?.shape || 'rounded',
+        foreground: site.qrConfig?.foreground || '#141416',
+        background: site.qrConfig?.background || '#FFFFFF',
+      },
+      `qr-${site.slug}.png`,
+      600
+    );
   };
 
   const handleCopy = () => {
@@ -99,19 +65,13 @@ function QrModal({ site, onClose, tr }: { site: Site; onClose: () => void; tr: (
         </div>
 
         <div className={styles.qrBox}>
-          <div
-            ref={qrRef}
-            style={{
-              width: 220,
-              height: 220,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              clipPath:
-                site.qrConfig?.shape && SHAPE_CLIP_PATHS[site.qrConfig.shape]
-                  ? `path('${SHAPE_CLIP_PATHS[site.qrConfig.shape]}')`
-                  : undefined,
-            }}
+          <ShapedQrCode
+            data={url}
+            shape={site.qrConfig?.shape || 'rounded'}
+            foreground={site.qrConfig?.foreground || '#141416'}
+            background={site.qrConfig?.background || '#FFFFFF'}
+            size={220}
+            alt={`QR ${site.slug}`}
           />
         </div>
 
@@ -230,7 +190,7 @@ export default function DashboardPage() {
           <div className={styles.emptyState}>
             <h2 className={styles.emptyTitle}>{tr('Belum ada hadiah digital', 'No digital gifts yet')}</h2>
             <p className={styles.emptyText}>
-              {tr('Mulai dengan memilih template sesuai kelas yang Anda inginkan di katalog kami.', 'Start by choosing a template from the catalog that fits your occasion.')}
+              {tr('Mulai dengan memilih template favorit yang sesuai dengan momen Anda di katalog kami.', 'Start by choosing a template from the catalog that fits your special moment.')}
             </p>
             <Link href="/catalog" className={styles.btnCreate}>
               {tr('Jelajahi Katalog', 'Browse Catalog')}

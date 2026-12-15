@@ -8,7 +8,7 @@ export const translations: Record<string, LocalizedString> = {
   'nav.login': { id: 'Masuk', en: 'Login' },
   'nav.register': { id: 'Daftar', en: 'Register' },
   'nav.logout': { id: 'Keluar', en: 'Logout' },
-  
+
   // Auth
   'auth.login.title': { id: 'Masuk ke Akun Anda', en: 'Sign In to Your Account' },
   'auth.login.email': { id: 'Alamat Email', en: 'Email Address' },
@@ -22,33 +22,31 @@ export const translations: Record<string, LocalizedString> = {
   'auth.register.submit': { id: 'Daftar Sekarang', en: 'Register Now' },
   'auth.register.hasAccount': { id: 'Sudah punya akun?', en: 'Already have an account?' },
   'auth.forgot.title': { id: 'Lupa Kata Sandi', en: 'Forgot Password' },
-  'auth.forgot.description': { id: 'Masukkan email Anda dan kami akan mengirimkan tautan untuk mereset kata sandi.', en: 'Enter your email and we\'ll send you a link to reset your password.' },
+  'auth.forgot.description': { id: 'Masukkan email Anda dan kami akan mengirimkan tautan untuk mereset kata sandi.', en: "Enter your email and we'll send you a link to reset your password." },
   'auth.forgot.submit': { id: 'Kirim Tautan Reset', en: 'Send Reset Link' },
   'auth.forgot.success': { id: 'Tautan reset telah dikirim ke email Anda!', en: 'Reset link has been sent to your email!' },
   'auth.forgot.backToLogin': { id: 'Kembali ke halaman masuk', en: 'Back to login' },
-  
+
   // Landing
-  'landing.hero.title': { id: 'Ciptakan Momen Spesial\nDalam Satu Klik', en: 'Create Special Moments\nIn One Click' },
-  'landing.hero.subtitle': { id: 'Platform pembuat micro-site premium untuk undangan pernikahan, kartu ucapan, dan hadiah personal yang indah dan interaktif.', en: 'Premium micro-site builder for beautiful and interactive wedding invitations, greeting cards, and personal gifts.' },
-  'landing.hero.cta': { id: 'Mulai Sekarang', en: 'Get Started' },
-  'landing.hero.explore': { id: 'Jelajahi Katalog', en: 'Explore Catalog' },
-  
+  'landing.hero.title': { id: 'Hadiah digital personal dengan foto, musik, dan QR.', en: 'Personal digital gifts with photos, music, and QR.' },
+  'landing.hero.subtitle': { id: 'Pilih template sesuai momen Anda, edit foto, pesan, serta lagu dalam hitungan menit.', en: 'Choose a template for your special moment, edit photos, messages, and music in minutes.' },
+  'landing.hero.cta': { id: 'Make Your Surprise', en: 'Make Your Surprise' },
+  'landing.hero.explore': { id: 'Lihat Daftar Harga', en: 'View Pricing' },
+
   // Catalog
-  'catalog.title': { id: 'Katalog Templat', en: 'Template Catalog' },
-  'catalog.subtitle': { id: 'Pilih templat sempurna untuk momen spesial Anda', en: 'Choose the perfect template for your special moment' },
+  'catalog.title': { id: 'Katalog Template', en: 'Template Catalog' },
+  'catalog.subtitle': { id: 'Pilih template untuk momen spesial Anda — semua dalam satu harga transparan Rp 35.000', en: 'Pick a template for your special moment — one transparent Rp 35,000 flat price' },
   'catalog.all': { id: 'Semua', en: 'All' },
   'catalog.wedding': { id: 'Pernikahan', en: 'Wedding' },
   'catalog.greeting': { id: 'Kartu Ucapan', en: 'Greeting Card' },
   'catalog.gift': { id: 'Hadiah', en: 'Gift' },
-  'catalog.search': { id: 'Cari templat...', en: 'Search templates...' },
-  'catalog.choose': { id: 'Pilih Templat', en: 'Choose Template' },
+  'catalog.search': { id: 'Cari template...', en: 'Search templates...' },
+  'catalog.choose': { id: 'Pilih Template', en: 'Choose Template' },
   'catalog.preview': { id: 'Pratinjau', en: 'Preview' },
-  'catalog.startingFrom': { id: 'Mulai dari', en: 'Starting from' },
-  'catalog.discount': { id: 'HEMAT', en: 'SAVE' },
-  
+
   // Customize
   'customize.title': { id: 'Kustomisasi', en: 'Customize' },
-  'customize.subtitle': { id: 'Sesuaikan templat sesuai keinginan Anda', en: 'Personalize the template to your liking' },
+  'customize.subtitle': { id: 'Sesuaikan template sesuai keinginan Anda', en: 'Personalize the template to your liking' },
   'customize.uploadPhoto': { id: 'Unggah Foto', en: 'Upload Photo' },
   'customize.dragDrop': { id: 'Seret & lepas atau klik untuk mengunggah', en: 'Drag & drop or click to upload' },
   'customize.chooseAudio': { id: 'Pilih Lagu', en: 'Choose Song' },
@@ -57,7 +55,7 @@ export const translations: Record<string, LocalizedString> = {
   'customize.next': { id: 'Lanjutkan', en: 'Continue' },
   'customize.back': { id: 'Kembali', en: 'Back' },
   'customize.preview': { id: 'Pratinjau', en: 'Preview' },
-  
+
   // Personalize
   'personalize.title': { id: 'Personalisasi', en: 'Personalization' },
   'personalize.urlSlug': { id: 'Tautan Kustom', en: 'Custom Link' },
@@ -68,7 +66,7 @@ export const translations: Record<string, LocalizedString> = {
   'personalize.qrShape': { id: 'Bentuk QR', en: 'QR Shape' },
   'personalize.qrColor': { id: 'Warna QR', en: 'QR Color' },
   'personalize.download': { id: 'Unduh QR Code', en: 'Download QR Code' },
-  
+
   // Preview
   'preview.title': { id: 'Pratinjau Langsung', en: 'Live Preview' },
   'preview.desktop': { id: 'Desktop', en: 'Desktop' },
@@ -76,7 +74,7 @@ export const translations: Record<string, LocalizedString> = {
   'preview.mobile': { id: 'Mobile', en: 'Mobile' },
   'preview.edit': { id: 'Edit', en: 'Edit' },
   'preview.proceed': { id: 'Lanjut ke Pembayaran', en: 'Proceed to Payment' },
-  
+
   // Payment
   'payment.title': { id: 'Pembayaran', en: 'Payment' },
   'payment.orderSummary': { id: 'Ringkasan Pesanan', en: 'Order Summary' },
@@ -89,7 +87,7 @@ export const translations: Record<string, LocalizedString> = {
   'payment.processing': { id: 'Memproses...', en: 'Processing...' },
   'payment.total': { id: 'Total', en: 'Total' },
   'payment.expires': { id: 'Batas waktu pembayaran', en: 'Payment expires in' },
-  
+
   // Success
   'success.title': { id: 'Pembayaran Berhasil!', en: 'Payment Successful!' },
   'success.subtitle': { id: 'Website Anda telah dipublikasikan dan siap dibagikan', en: 'Your website has been published and is ready to share' },
@@ -99,7 +97,7 @@ export const translations: Record<string, LocalizedString> = {
   'success.downloadQR': { id: 'Unduh QR Code', en: 'Download QR Code' },
   'success.share': { id: 'Bagikan', en: 'Share' },
   'success.dashboard': { id: 'Ke Dasbor', en: 'Go to Dashboard' },
-  
+
   // Dashboard
   'dashboard.title': { id: 'Dasbor Saya', en: 'My Dashboard' },
   'dashboard.createNew': { id: 'Buat Baru', en: 'Create New' },
@@ -113,7 +111,7 @@ export const translations: Record<string, LocalizedString> = {
   'dashboard.actions.preview': { id: 'Pratinjau', en: 'Preview' },
   'dashboard.actions.share': { id: 'Bagikan', en: 'Share' },
   'dashboard.actions.delete': { id: 'Hapus', en: 'Delete' },
-  
+
   // Common
   'common.loading': { id: 'Memuat...', en: 'Loading...' },
   'common.save': { id: 'Simpan', en: 'Save' },
@@ -121,30 +119,13 @@ export const translations: Record<string, LocalizedString> = {
   'common.delete': { id: 'Hapus', en: 'Delete' },
   'common.confirm': { id: 'Konfirmasi', en: 'Confirm' },
   'common.or': { id: 'atau', en: 'or' },
-  'common.basic': { id: 'Basic', en: 'Basic' },
-  'common.premium': { id: 'Premium', en: 'Premium' },
-  'common.exclusive': { id: 'Eksklusif', en: 'Exclusive' },
-  
-  // Pricing
-  'pricing.title': { id: 'Harga Terjangkau', en: 'Affordable Pricing' },
-  'pricing.subtitle': { id: 'Pilih paket yang sesuai dengan kebutuhan Anda', en: 'Choose the package that fits your needs' },
-  'pricing.basic.name': { id: 'Basic', en: 'Basic' },
-  'pricing.basic.price': { id: 'Rp 39.900', en: 'Rp 39,900' },
-  'pricing.basic.original': { id: 'Rp 79.000', en: 'Rp 79,000' },
-  'pricing.premium.name': { id: 'Premium', en: 'Premium' },
-  'pricing.premium.price': { id: 'Rp 79.900', en: 'Rp 79,900' },
-  'pricing.premium.original': { id: 'Rp 149.000', en: 'Rp 149,000' },
-  'pricing.exclusive.name': { id: 'Eksklusif', en: 'Exclusive' },
-  'pricing.exclusive.price': { id: 'Rp 99.900', en: 'Rp 99,900' },
-  'pricing.exclusive.original': { id: 'Rp 199.000', en: 'Rp 199,000' },
+
+  // Pricing (Flat Uniform Price)
+  'pricing.title': { id: 'Satu Harga untuk Semua Template', en: 'One Price for Every Template' },
+  'pricing.subtitle': { id: 'Rp 35.000 per template — sekali bayar, seluruh fitur aktif', en: 'Rp 35,000 per template — one-time payment, all features unlocked' },
+  'pricing.flat.price': { id: 'Rp 35.000', en: 'Rp 35,000' },
 };
 
-/**
- * Gets a translated string for a given key and language.
- * @param key The translation key
- * @param lang The target language ('id' or 'en')
- * @returns The translated string, or the key if not found
- */
 export const getTranslation = (key: string, lang: Language): string => {
   if (translations[key]) {
     return translations[key][lang] || key;
@@ -152,13 +133,6 @@ export const getTranslation = (key: string, lang: Language): string => {
   return key;
 };
 
-/**
- * Hook-like function for easier translation usage in components.
- * Typically used like `const t = (key) => t(key, currentLanguage)`
- * @param key The translation key
- * @param lang The current language
- * @returns The translated string
- */
 export const t = (key: string, lang: Language = 'en'): string => {
   return getTranslation(key, lang);
 };

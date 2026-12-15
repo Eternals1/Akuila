@@ -1,0 +1,237 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--modal-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(0.75rem, 2.2vw, 1.75rem);
+}
+
+.dialog {
+  position: relative;
+  width: min(1260px, 96vw);
+  height: min(720px, 90dvh);
+  background: var(--modal-bg);
+  border: 1px solid var(--modal-border);
+  border-radius: 1.5rem;
+  box-shadow: var(--modal-shadow);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(300px, 0.95fr);
+}
+
+.closeBtn {
+  position: absolute;
+  top: 1.05rem;
+  right: 1.05rem;
+  z-index: 10;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-full);
+  background: var(--btn-soft-bg);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 150ms ease-out;
+}
+
+.closeBtn:hover {
+  background: var(--btn-soft-hover);
+}
+
+/* Left Showcase Stage (framed cleanly like reference) */
+.stageOuter {
+  padding: 1.35rem 0.65rem 1.35rem 1.35rem;
+  display: flex;
+  min-height: 0;
+  background: var(--modal-bg);
+}
+
+.stageCanvas {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 1.1rem;
+  overflow: hidden;
+  display: flex;
+  background: #141416;
+  border: 1px solid var(--border);
+}
+
+/* Right Info Column: Title, Type beneath title, Bulleted Features, CTA below list (zero divider lines) */
+.infoCol {
+  padding: 2.5rem 2.15rem 2.25rem 1.7rem;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--modal-bg);
+}
+
+.headBlock {
+  padding-right: 2.25rem;
+  margin-bottom: 1.85rem;
+}
+
+.title {
+  font-family: var(--font-primary);
+  font-size: clamp(1.48rem, 2.05vw, 1.88rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.028em;
+  color: var(--text-primary);
+}
+
+.typeLine {
+  font-family: var(--font-primary);
+  font-size: var(--text-body-sm);
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-top: 0.42rem;
+}
+
+.featureSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.78rem;
+}
+
+.featureHeading {
+  font-family: var(--font-primary);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.bulletList {
+  list-style-type: disc;
+  padding-left: 1.2rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.62rem;
+}
+
+.bulletPoint {
+  font-family: var(--font-primary);
+  font-size: var(--text-body-sm);
+  line-height: 1.5;
+  color: var(--text-secondary);
+  padding-left: 0.15rem;
+}
+
+.bulletPoint::marker {
+  color: var(--text-primary);
+}
+
+.actionBlock {
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.priceRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.priceLabel {
+  font-family: var(--font-primary);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.priceValue {
+  font-family: var(--font-primary);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.028em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.customizeBtn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--btn-ink-bg);
+  color: var(--btn-ink-text);
+  padding: 0.9rem 1.35rem;
+  border-radius: var(--radius-full);
+  font-family: var(--font-primary);
+  font-size: var(--text-body-sm);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background-color 160ms ease-out;
+}
+
+.customizeBtn:hover {
+  background: var(--btn-ink-hover);
+}
+
+/* Tablet & Mobile Responsive */
+@media (max-width: 960px) {
+  .dialog {
+    width: min(760px, 96vw);
+    height: auto;
+    max-height: 92dvh;
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .stageOuter {
+    padding: 1rem 1rem 0.25rem;
+    height: min(440px, 52dvh);
+  }
+
+  .infoCol {
+    padding: 1.25rem 1.35rem 1.5rem;
+    overflow-y: visible;
+  }
+
+  .headBlock {
+    padding-right: 0;
+    margin-bottom: 1.35rem;
+  }
+
+  .actionBlock {
+    margin-top: 1.5rem;
+  }
+
+  .closeBtn {
+    top: 1.45rem;
+    right: 1.45rem;
+    background: rgba(255, 255, 255, 0.92);
+    color: #111113;
+    box-shadow: 0 4px 12px rgba(15, 18, 24, 0.16);
+  }
+}
+
+@media (max-width: 560px) {
+  .dialog {
+    border-radius: 1.2rem;
+  }
+
+  .stageOuter {
+    padding: 0.75rem 0.75rem 0.25rem;
+    height: min(340px, 46dvh);
+  }
+
+  .stageCanvas {
+    border-radius: 0.9rem;
+  }
+
+  .infoCol {
+    padding: 1.1rem 1.1rem 1.35rem;
+    gap: 1.05rem;
+  }
+}

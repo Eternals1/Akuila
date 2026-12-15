@@ -17,20 +17,36 @@ export default function Navbar() {
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 12);
+    const handleScroll = () => setScrolled(window.scrollY > 16);
+    handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   const toggleLanguage = () => setLanguage(language === 'id' ? 'en' : 'id');
   const closeDrawer = () => setDrawerOpen(false);
+  const tr = (id: string, en: string) => (language === 'id' ? id : en);
 
   return (
     <header className={`${styles.header} ${scrolled ? styles.scrolled : ''}`}>
       <div className={styles.container}>
         <div className={styles.logoContainer}>
           <Link href="/" className={styles.logo} onClick={closeDrawer}>
-            Akuila
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className={styles.logoMark}
+            >
+              <path
+                d="M12 3L4 19.5H8.6L12 12.2L15.4 19.5H20L12 3Z"
+                fill="currentColor"
+              />
+              <circle cx="12" cy="17.5" r="2" fill="var(--primary)" />
+            </svg>
+            <span>Akuila</span>
           </Link>
         </div>
 
@@ -46,6 +62,16 @@ export default function Navbar() {
                 {t('nav.catalog', language)}
               </Link>
             </li>
+            <li>
+              <Link href="/#pricing" className={styles.navLink}>
+                {tr('Harga', 'Pricing')}
+              </Link>
+            </li>
+            <li>
+              <Link href="/#faq" className={styles.navLink}>
+                FAQ
+              </Link>
+            </li>
             {user && (
               <>
                 <li>
@@ -55,7 +81,7 @@ export default function Navbar() {
                 </li>
                 <li>
                   <Link href="/profile" className={`${styles.navLink} ${pathname === '/profile' ? styles.active : ''}`}>
-                    {language === 'id' ? 'Akun' : 'Account'}
+                    {tr('Akun', 'Account')}
                   </Link>
                 </li>
               </>
@@ -70,7 +96,7 @@ export default function Navbar() {
             className={styles.iconBtn}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
-            {theme === 'dark' ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
+            {theme === 'dark' ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
           </button>
 
           <button
@@ -79,7 +105,7 @@ export default function Navbar() {
             className={styles.langToggle}
             aria-label="Toggle language"
           >
-            <Globe size={16} strokeWidth={1.75} />
+            <Globe size={15} strokeWidth={1.75} />
             <span>{language === 'id' ? 'ID' : 'EN'}</span>
           </button>
 
@@ -88,7 +114,7 @@ export default function Navbar() {
               <div className={styles.userMenu}>
                 <Link href="/profile" className={styles.userPill}>
                   <span className={styles.avatar}>
-                    <UserIcon size={15} strokeWidth={1.75} />
+                    <UserIcon size={14} strokeWidth={1.75} />
                   </span>
                   <span className={styles.userName}>{user.name}</span>
                 </Link>
@@ -99,7 +125,7 @@ export default function Navbar() {
                   aria-label={t('nav.logout', language)}
                   title={t('nav.logout', language)}
                 >
-                  <LogOut size={17} strokeWidth={1.75} />
+                  <LogOut size={16} strokeWidth={1.75} />
                 </button>
               </div>
             ) : (
@@ -121,7 +147,7 @@ export default function Navbar() {
             aria-label="Toggle navigation menu"
             aria-expanded={drawerOpen}
           >
-            {drawerOpen ? <X size={22} strokeWidth={1.75} /> : <Menu size={22} strokeWidth={1.75} />}
+            {drawerOpen ? <X size={21} strokeWidth={1.75} /> : <Menu size={21} strokeWidth={1.75} />}
           </button>
         </div>
       </div>
@@ -143,6 +169,16 @@ export default function Navbar() {
                 {t('nav.catalog', language)}
               </Link>
             </li>
+            <li>
+              <Link href="/#pricing" className={styles.mobileNavLink} onClick={closeDrawer}>
+                {tr('Daftar Harga', 'Pricing')}
+              </Link>
+            </li>
+            <li>
+              <Link href="/#faq" className={styles.mobileNavLink} onClick={closeDrawer}>
+                FAQ
+              </Link>
+            </li>
             {user && (
               <>
                 <li>
@@ -152,7 +188,7 @@ export default function Navbar() {
                 </li>
                 <li>
                   <Link href="/profile" className={`${styles.mobileNavLink} ${pathname === '/profile' ? styles.active : ''}`} onClick={closeDrawer}>
-                    {language === 'id' ? 'Akun & Tagihan' : 'Account & Billing'}
+                    {tr('Akun & Tagihan', 'Account & Billing')}
                   </Link>
                 </li>
               </>
@@ -163,8 +199,8 @@ export default function Navbar() {
         <div className={styles.mobileThemeToggle}>
           <span className={styles.mobileThemeLabel}>
             {theme === 'light'
-              ? (language === 'id' ? 'Mode Terang' : 'Light Mode')
-              : (language === 'id' ? 'Mode Gelap' : 'Dark Mode')}
+              ? tr('Mode Terang', 'Light Mode')
+              : tr('Mode Gelap', 'Dark Mode')}
           </span>
           <button
             type="button"
@@ -172,7 +208,7 @@ export default function Navbar() {
             className={styles.iconBtn}
             aria-label="Toggle theme"
           >
-            {theme === 'dark' ? <Sun size={17} strokeWidth={1.75} /> : <Moon size={17} strokeWidth={1.75} />}
+            {theme === 'dark' ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
           </button>
         </div>
 

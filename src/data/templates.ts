@@ -1,5 +1,6 @@
 export type TemplateCategory = 'wedding' | 'greeting' | 'gift';
-export type PriceTier = 'basic' | 'premium' | 'exclusive';
+
+export const FLAT_TEMPLATE_PRICE = 35000;
 
 export interface TemplateField {
   id: string;
@@ -15,7 +16,6 @@ export interface Template {
   name: { id: string; en: string };
   description: { id: string; en: string };
   category: TemplateCategory;
-  tier: PriceTier;
   price: number;
   originalPrice?: number;
   discount?: number;
@@ -40,10 +40,7 @@ export const templates: Template[] = [
       en: 'Japanese sakura birthday template featuring a gift box reveal, photo memory collage, message bouquet, story slides, and persistent background audio.',
     },
     category: 'gift',
-    tier: 'premium',
-    price: 79900,
-    originalPrice: 149000,
-    discount: 46,
+    price: FLAT_TEMPLATE_PRICE,
     previewImage: '/images/home/hero_template_1.png',
     colorSchemes: [
       { primary: '#E8547A', secondary: '#F4A0B5', accent: '#FFD6E7', background: '#1A0A0F', text: '#FFE8F0' },
@@ -102,10 +99,7 @@ export const templates: Template[] = [
       en: 'Night-sky celebration template with linear storytelling, interactive canvas fireworks, 8 flippable 3D polaroids, and 10 shooting-star wishes.',
     },
     category: 'gift',
-    tier: 'premium',
-    price: 89900,
-    originalPrice: 159000,
-    discount: 43,
+    price: FLAT_TEMPLATE_PRICE,
     previewImage: '/images/home/hero_template_2.png',
     colorSchemes: [
       { primary: '#FFD700', secondary: '#FFA500', accent: '#FF6B35', background: '#0A0A1A', text: '#FFF8E8' },
@@ -164,8 +158,4 @@ export function getTemplateById(id: string): Template | undefined {
 
 export function getTemplatesByCategory(category: TemplateCategory): Template[] {
   return templates.filter((t) => t.category === category);
-}
-
-export function getTemplatesByTier(tier: PriceTier): Template[] {
-  return templates.filter((t) => t.tier === tier);
 }

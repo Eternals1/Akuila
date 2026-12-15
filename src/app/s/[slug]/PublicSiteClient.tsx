@@ -46,14 +46,25 @@ function PublicSiteInner({ slug }: { slug: string }) {
     };
   }, [slug, isPreview]);
 
-  const isLocalFont = !site?.font || ['Gilroy', 'Outfit'].includes(site.font);
-  const fontUrl =
-    !site || isLocalFont
-      ? ''
-      : `https://fonts.googleapis.com/css2?family=${encodeURIComponent(site.font)}:wght@400;600;700;800&display=swap`;
-
   useEffect(() => {
-    if (!fontUrl) return;
+    if (!site) return;
+    const fontsInUse = new Set<string>();
+    if (site.font) fontsInUse.add(site.font);
+    const customFonts = (site.customization?.fieldFonts ?? {}) as Record<string, string>;
+    Object.values(customFonts).forEach((f) => {
+      if (typeof f === 'string' && f.trim()) fontsInUse.add(f.trim());
+    });
+
+    const familyParams = Array.from(fontsInUse)
+      .filter((f) => !['serif', 'sans-serif', 'monospace', 'Gilroy', 'Outfit'].includes(f))
+      .map(
+        (f) =>
+          `family=${encodeURIComponent(f).replace(/%20/g, '+')}:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400`
+      )
+      .join('&');
+
+    if (!familyParams) return;
+
     const id = 'site-font-link';
     let link = document.getElementById(id) as HTMLLinkElement | null;
     if (!link) {
@@ -62,8 +73,8 @@ function PublicSiteInner({ slug }: { slug: string }) {
       link.rel = 'stylesheet';
       document.head.appendChild(link);
     }
-    link.href = fontUrl;
-  }, [fontUrl]);
+    link.href = `https://fonts.googleapis.com/css2?${familyParams}&display=swap`;
+  }, [site]);
 
   if (pageLoading || (isPreview && authLoading)) {
     return (

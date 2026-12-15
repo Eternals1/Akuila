@@ -1,0 +1,356 @@
+/* Pure white studio delivery section with scroll-driven slide-up, fade-in & fade-out */
+.section {
+  position: relative;
+  background: var(--bg-dark);
+  padding: var(--space-5) var(--gutter-x) var(--space-4);
+  overflow-x: clip;
+}
+
+.container {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  will-change: opacity, transform;
+}
+
+/* Left-aligned editorial header matching reference layout */
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 680px;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.heading {
+  font-family: var(--font-primary);
+  font-size: var(--text-h1);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  color: var(--text-primary);
+}
+
+.subline {
+  font-family: var(--font-primary);
+  font-size: var(--text-body);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: -0.012em;
+  color: var(--text-secondary);
+  margin-top: 0.45rem;
+}
+
+/* 2-Column Landscape Split Plates */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--grid-gutter);
+  align-items: stretch;
+}
+
+/* Concentric corner radii: outer 1.75rem (28px), padding 1.25rem, inner mockup 1rem */
+.methodPlate {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  align-items: stretch;
+  gap: 1.2rem;
+  min-height: 280px;
+  border-radius: 1.75rem;
+  padding: 1.25rem;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.plateCopy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.95rem;
+  padding: 0.45rem 0.25rem 0.45rem 0.65rem;
+}
+
+.kindRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kindIcon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kindLabel {
+  font-family: var(--font-primary);
+  font-size: var(--text-h3);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.024em;
+}
+
+.statement {
+  font-family: var(--font-primary);
+  font-size: clamp(1.7rem, 2.3vw, 2.24rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+/* Right-side photo placeholder matched to 280px card height (280px - 40px padding = 240px) */
+.mockupFrame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+/* Showcase frame: no fill, keychain hangs from above and is cropped by the card edge */
+.mockupShowcase {
+  overflow: visible;
+  isolation: isolate;
+  background: transparent !important;
+  border: none !important;
+}
+
+.plateCropped {
+  position: relative;
+  overflow: hidden;
+}
+
+.keychainImg {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  height: 128%;
+  width: auto;
+  max-width: none;
+  z-index: 2;
+  transform-origin: 50% 0%;
+  transform: translate3d(-50%, 0, 0) rotate(0deg);
+  filter:
+    drop-shadow(0 6px 10px rgba(15, 18, 24, 0.12))
+    drop-shadow(0 22px 26px rgba(15, 18, 24, 0.14));
+  user-select: none;
+  pointer-events: none;
+  transition: transform 720ms var(--ease-ramp);
+}
+
+/* Soft contact shadow pooled under the keychains */
+.mockupShowcase::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 3%;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(17, 17, 19, 0.16) 0%,
+    rgba(17, 17, 19, 0.06) 45%,
+    rgba(17, 17, 19, 0) 72%
+  );
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Gentle pendulum sway from the clasp when the card is hovered */
+.methodPlate:hover .keychainImg {
+  transform: translate3d(-50%, -4px, 0) rotate(-2.6deg);
+}
+
+/* Digital card showcase: no inner box fill, crisp tilted hardware phone mockup */
+.mockupPhoneShowcase {
+  overflow: visible;
+  isolation: isolate;
+  background: transparent !important;
+  border: none !important;
+}
+
+.phoneChassis {
+  position: absolute;
+  left: 52%;
+  top: 2%;
+  width: 216px;
+  aspect-ratio: 9 / 18.2;
+  padding: 0.45rem;
+  border-radius: 2.05rem;
+  background: linear-gradient(155deg, #27272C 0%, #111114 55%, #1D1D22 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 10px 20px rgba(45, 7, 20, 0.26),
+    0 26px 46px -8px rgba(45, 7, 20, 0.34);
+  z-index: 2;
+  transform-origin: 50% 45%;
+  transform: translate3d(-50%, 0, 0) rotate(10deg);
+  transition: transform 720ms var(--ease-ramp);
+  user-select: none;
+  pointer-events: none;
+}
+
+.phoneIsland {
+  position: absolute;
+  top: 0.85rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3.45rem;
+  height: 0.85rem;
+  border-radius: var(--radius-full);
+  background: #0B0B0D;
+  z-index: 3;
+}
+
+.phoneScreen {
+  width: 100%;
+  height: 100%;
+  border-radius: 1.62rem;
+  background: #FFFFFF;
+  overflow: hidden;
+  padding-top: 1.35rem;
+}
+
+.phoneScreenImg {
+  width: 100%;
+  height: auto;
+  display: block;
+  image-rendering: -webkit-optimize-contrast;
+}
+
+.methodPlate:hover .phoneChassis {
+  transform: translate3d(-50%, -7px, 0) rotate(8.2deg);
+}
+
+/* 2-Color Studio System: Pure White & Akuila Carmine Red (#B91C47) */
+.toneWhite {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 4px 12px rgba(15, 18, 24, 0.04),
+    0 18px 38px -12px rgba(15, 18, 24, 0.09);
+}
+
+.toneWhite .mockupFrame {
+  background: var(--bg-section-alt);
+  border: 1px solid var(--border);
+}
+
+.toneRed {
+  background: var(--primary);
+  color: #FFFFFF;
+  border: 1px solid transparent;
+  box-shadow:
+    0 4px 12px rgba(15, 18, 24, 0.06),
+    0 18px 38px -12px rgba(15, 18, 24, 0.15);
+}
+
+.toneRed .kindLabel,
+.toneRed .statement {
+  color: #FFFFFF;
+}
+
+.toneRed .mockupFrame {
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* Landscape tablet tuning */
+@media (max-width: 1120px) and (min-width: 961px) {
+  .methodPlate {
+    min-height: 252px;
+    padding: 1.1rem;
+    gap: 1rem;
+  }
+
+  .mockupFrame {
+    min-height: 214px;
+  }
+
+  .statement {
+    font-size: clamp(1.52rem, 2.2vw, 1.9rem);
+  }
+}
+
+/* Portrait tablet & mobile stacking */
+@media (max-width: 960px) {
+  .section {
+    padding: 3.25rem var(--gutter-x) 2.5rem;
+  }
+
+  .container {
+    gap: 1.85rem;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  .methodPlate {
+    min-height: 248px;
+  }
+
+  .mockupFrame {
+    min-height: 208px;
+  }
+}
+
+@media (max-width: 580px) {
+  .section {
+    padding: 2.75rem var(--gutter-x) 2.25rem;
+  }
+
+  .methodPlate {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    gap: 1rem;
+    padding: 1.1rem;
+    border-radius: 1.5rem;
+  }
+
+  .plateCopy {
+    padding: 0.25rem 0.3rem 0;
+    gap: 0.65rem;
+  }
+
+  .statement {
+    font-size: clamp(1.55rem, 6.2vw, 1.88rem);
+  }
+
+  .mockupFrame {
+    min-height: 176px;
+    aspect-ratio: 16 / 10;
+    border-radius: 0.9rem;
+  }
+
+  /* Stacked layout: copy sits above, so keep mockups framed cleanly in their own slot */
+  .keychainImg {
+    height: 100%;
+    bottom: 2%;
+  }
+
+  .phoneChassis {
+    left: 50%;
+    top: 4%;
+    width: 194px;
+    transform: translate3d(-50%, 0, 0) rotate(8deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .container,
+  .header,
+  .methodPlate {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

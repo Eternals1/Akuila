@@ -1,49 +1,30 @@
 import type { Metadata } from 'next';
-import { Newsreader } from 'next/font/google';
 import localFont from 'next/font/local';
 import './globals.css';
 import ClientProviders from '@/components/ClientProviders';
 
-const newsreader = Newsreader({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  style: ['normal', 'italic'],
-  variable: '--font-display',
-  display: 'swap',
-});
-
-const gilroy = localFont({
+const sfPro = localFont({
   src: [
-    { path: '../../public/fonts/Gilroy-Thin.ttf', weight: '100', style: 'normal' },
-    { path: '../../public/fonts/Gilroy-ThinItalic.ttf', weight: '100', style: 'italic' },
-    { path: '../../public/fonts/Gilroy-UltraLight.ttf', weight: '200', style: 'normal' },
-    { path: '../../public/fonts/Gilroy-UltraLightItalic.ttf', weight: '200', style: 'italic' },
-    { path: '../../public/fonts/Gilroy-Light.ttf', weight: '300', style: 'normal' },
-    { path: '../../public/fonts/Gilroy-LightItalic.ttf', weight: '300', style: 'italic' },
-    { path: '../../public/fonts/Gilroy-Regular.ttf', weight: '400', style: 'normal' },
-    { path: '../../public/fonts/Gilroy-RegularItalic.ttf', weight: '400', style: 'italic' },
-    { path: '../../public/fonts/Gilroy-Medium.ttf', weight: '500', style: 'normal' },
-    { path: '../../public/fonts/Gilroy-MediumItalic.ttf', weight: '500', style: 'italic' },
-    { path: '../../public/fonts/Gilroy-SemiBold.ttf', weight: '600', style: 'normal' },
-    { path: '../../public/fonts/Gilroy-SemiBoldItalic.ttf', weight: '600', style: 'italic' },
-    { path: '../../public/fonts/Gilroy-Bold.ttf', weight: '700', style: 'normal' },
-    { path: '../../public/fonts/Gilroy-BoldItalic.ttf', weight: '700', style: 'italic' },
-    { path: '../../public/fonts/Gilroy-ExtraBold.ttf', weight: '800', style: 'normal' },
-    { path: '../../public/fonts/Gilroy-ExtraBoldItalic.ttf', weight: '800', style: 'italic' },
-    { path: '../../public/fonts/Gilroy-Heavy.ttf', weight: '900', style: 'normal' },
-    { path: '../../public/fonts/Gilroy-HeavyItalic.ttf', weight: '900', style: 'italic' },
+    { path: '../../public/fonts/SFProDisplay-200.woff', weight: '200', style: 'normal' },
+    { path: '../../public/fonts/SFProDisplay-300.woff', weight: '300', style: 'normal' },
+    { path: '../../public/fonts/SFProDisplay-400.woff', weight: '400', style: 'normal' },
+    { path: '../../public/fonts/SFProDisplay-500.woff', weight: '500', style: 'normal' },
+    { path: '../../public/fonts/SFProDisplay-600.woff', weight: '600', style: 'normal' },
+    { path: '../../public/fonts/SFProDisplay-700.woff', weight: '700', style: 'normal' },
+    { path: '../../public/fonts/SFProDisplay-800.woff', weight: '800', style: 'normal' },
+    { path: '../../public/fonts/SFProDisplay-900.woff', weight: '900', style: 'normal' },
   ],
-  variable: '--font-gilroy',
+  variable: '--font-sf-pro',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
   title: {
-    default: 'Akuila | Studio Hadiah Digital Interaktif & Kartu QR',
+    default: 'Akuila | Kejutan & Hadiah Digital Interaktif dengan Kartu QR',
     template: '%s | Akuila',
   },
   description:
-    'Buat halaman hadiah digital personal dengan foto kenangan, musik latar, tautan kustom, dan kartu QR siap cetak. Bayar sekali, aktif selamanya.',
+    'Buat halaman hadiah digital personal dengan foto kenangan, musik latar, tautan kustom, dan kartu QR siap cetak. Satu harga transparan Rp 35.000 per template.',
   keywords: [
     'hadiah digital',
     'kado digital interaktif',
@@ -52,7 +33,7 @@ export const metadata: Metadata = {
     'Akuila Indonesia',
   ],
   openGraph: {
-    title: 'Akuila | Studio Hadiah Digital Interaktif & Kartu QR',
+    title: 'Akuila | Kejutan & Hadiah Digital Interaktif dengan Kartu QR',
     description:
       'Buat halaman hadiah digital personal dengan foto kenangan, musik latar, tautan kustom, dan kartu QR siap cetak.',
     type: 'website',
@@ -87,7 +68,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${newsreader.variable} ${gilroy.variable}`} suppressHydrationWarning>
+      <body className={sfPro.variable} suppressHydrationWarning>
         <ClientProviders>
           {children}
         </ClientProviders>

@@ -1,12 +1,12 @@
 .page {
-  min-height: calc(100vh - 72px);
+  min-height: calc(100vh - 76px);
   background: var(--bg-dark);
   color: var(--text-primary);
-  padding: 2.75rem 1.5rem 5rem;
+  padding: 2.75rem var(--gutter-x) 5rem;
 }
 
 .wrapper {
-  max-width: 1020px;
+  max-width: var(--container-narrow);
   margin: 0 auto;
 }
 
