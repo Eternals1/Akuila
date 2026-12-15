@@ -453,7 +453,9 @@ function CustomizeInner() {
     lastY: number;
     lastTime: number;
     velocityY: number;
+    didDrag: boolean;
   } | null>(null);
+  const suppressTabClickRef = useRef<boolean>(false);
   const wheelCooldownRef = useRef<number>(0);
   const scrollHideTimerRef = useRef<number | null>(null);
 
@@ -508,7 +510,7 @@ function CustomizeInner() {
     const bodyHeight =
       mobileSheetRef.current?.parentElement?.clientHeight ??
       (typeof window !== 'undefined' ? window.innerHeight - 52 : 700);
-    const down = 84;
+    const down = 90;
     const mid = Math.round(bodyHeight * 0.48);
     const top = Math.max(mid + 80, bodyHeight - 6);
     return { down, mid, top };
@@ -516,10 +518,6 @@ function CustomizeInner() {
 
   const handleSheetPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {}
       const fallbackMid = getMobileSnapStops().mid;
       const currentH =
         mobileSheetRef.current?.getBoundingClientRect().height ?? fallbackMid;
@@ -530,8 +528,8 @@ function CustomizeInner() {
         lastY: e.clientY,
         lastTime: performance.now(),
         velocityY: 0,
+        didDrag: false,
       };
-      setDragSheetHeight(currentH);
     },
     [getMobileSnapStops]
   );
@@ -541,6 +539,16 @@ function CustomizeInner() {
       const drag = sheetDragRef.current;
       if (!drag || drag.pointerId !== e.pointerId) return;
 
+      const deltaFromStart = drag.startY - e.clientY;
+      if (!drag.didDrag) {
+        if (Math.abs(deltaFromStart) < 5) return;
+        drag.didDrag = true;
+        suppressTabClickRef.current = true;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {}
+      }
+
       const now = performance.now();
       const dt = Math.max(1, now - drag.lastTime);
       const instantVy = (drag.lastY - e.clientY) / dt;
@@ -549,7 +557,7 @@ function CustomizeInner() {
       drag.lastTime = now;
 
       const { down, top } = getMobileSnapStops();
-      const rawH = drag.startHeight + (drag.startY - e.clientY);
+      const rawH = drag.startHeight + deltaFromStart;
       const clampedH = Math.max(down, Math.min(top, rawH));
       setDragSheetHeight(clampedH);
     },
@@ -561,16 +569,19 @@ function CustomizeInner() {
       const drag = sheetDragRef.current;
       if (!drag || drag.pointerId !== e.pointerId) return;
       sheetDragRef.current = null;
+
+      if (!drag.didDrag) {
+        setDragSheetHeight(null);
+        return;
+      }
+
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
       } catch {}
 
-      const movedDistance = Math.abs(e.clientY - drag.startY);
-      // Pure tap does not switch tiers; strictly follows drag/scroll gesture
-      if (movedDistance < 5) {
-        setDragSheetHeight(null);
-        return;
-      }
+      window.setTimeout(() => {
+        suppressTabClickRef.current = false;
+      }, 60);
 
       const { down, mid, top } = getMobileSnapStops();
       const currentH = Math.max(
@@ -1972,50 +1983,67 @@ function CustomizeInner() {
           aria-label={tr('Panel edit seluler', 'Mobile edit sheet')}
         >
           <div
-            className={styles.mobileSheetHandleRow}
+            aria-hidden="true"
+            className={styles.mobileSheetOuterCushion}
             onPointerDown={handleSheetPointerDown}
             onPointerMove={handleSheetPointerMove}
             onPointerUp={handleSheetPointerEnd}
             onPointerCancel={handleSheetPointerEnd}
             onWheel={handleSheetHandleWheel}
-            role="slider"
-            aria-label={tr('Geser panel edit atas atau bawah', 'Drag edit sheet up or down')}
-            aria-valuemin={1}
-            aria-valuemax={3}
-            aria-valuenow={
-              mobileSheetState === 'collapsed'
-                ? 1
-                : mobileSheetState === 'half'
-                ? 2
-                : 3
-            }
-          >
-            <span className={styles.mobileGrabberPill} />
-          </div>
+          />
+          <div className={styles.mobileSheetSurface}>
+            <div
+              className={styles.mobileSheetDragHeader}
+              onPointerDown={handleSheetPointerDown}
+              onPointerMove={handleSheetPointerMove}
+              onPointerUp={handleSheetPointerEnd}
+              onPointerCancel={handleSheetPointerEnd}
+              onWheel={handleSheetHandleWheel}
+              role="slider"
+              aria-label={tr('Geser panel edit atas atau bawah', 'Drag edit sheet up or down')}
+              aria-valuemin={1}
+              aria-valuemax={3}
+              aria-valuenow={
+                mobileSheetState === 'collapsed'
+                  ? 1
+                  : mobileSheetState === 'half'
+                  ? 2
+                  : 3
+              }
+            >
+              <div className={styles.mobileSheetHandleRow}>
+                <span className={styles.mobileGrabberPill} />
+              </div>
 
-          {/* 3 Main Category Icons */}
-          <div className={styles.mobileIconTabs}>
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  setActiveSection(cat.id);
-                  if (mobileSheetState === 'collapsed') {
-                    setMobileSheetState('half');
-                  }
-                }}
-                className={`${styles.mobileIconTabBtn} ${
-                  activeSection === cat.id ? styles.mobileIconTabBtnActive : ''
-                }`}
-              >
-                {cat.icon}
-                <span>{cat.label}</span>
-              </button>
-            ))}
-          </div>
+              {/* 3 Main Category Icons */}
+              <div className={styles.mobileIconTabs}>
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={(e) => {
+                      if (suppressTabClickRef.current) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        return;
+                      }
+                      setActiveSection(cat.id);
+                      if (mobileSheetState === 'collapsed') {
+                        setMobileSheetState('half');
+                      }
+                    }}
+                    className={`${styles.mobileIconTabBtn} ${
+                      activeSection === cat.id ? styles.mobileIconTabBtnActive : ''
+                    }`}
+                  >
+                    {cat.icon}
+                    <span>{cat.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
 
-          <div className={styles.mobileSheetScroll}>
+            <div className={styles.mobileSheetScroll}>
             {activeSection === 'content' && activePageGroup && (
               <div>
                 {/* Dynamically synced to currently active Page */}
@@ -2097,6 +2125,7 @@ function CustomizeInner() {
 
             {activeSection === 'qr' && renderQrControls()}
             {activeSection === 'link' && renderLinkAndSaveControls()}
+          </div>
           </div>
         </section>
       </div>

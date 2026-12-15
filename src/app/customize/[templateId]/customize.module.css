@@ -1108,7 +1108,7 @@
   }
 
   .canvasViewport {
-    padding-bottom: 96px;
+    padding-bottom: 102px;
   }
 
   /* Sleek overlay scroll indicator bar shown only while scrolling mobile preview */
@@ -1139,14 +1139,22 @@
     left: 0;
     right: 0;
     bottom: 0;
+    z-index: 35;
+    overflow: visible;
+    transition: height 280ms var(--ease-ramp);
+    will-change: height;
+  }
+
+  .mobileSheetSurface {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
     background: var(--bg-card);
     border-top: 1px solid var(--border-strong);
     border-radius: 1.15rem 1.15rem 0 0;
     box-shadow: 0 -10px 30px rgba(17, 17, 19, 0.14);
-    z-index: 35;
     overflow: hidden;
-    transition: height 280ms var(--ease-ramp);
-    will-change: height;
   }
 
   .mobileBottomSheetDragging {
@@ -1154,7 +1162,7 @@
   }
 
   .mobileSheetCollapsed {
-    height: 84px;
+    height: 90px;
   }
 
   .mobileSheetHalf {
@@ -1165,19 +1173,42 @@
     height: calc(100% - 6px);
   }
 
+  /* Unified Full-Header Drag Zone (~90px inside + 22px unclipped outer cushion above top border) */
+  .mobileSheetOuterCushion {
+    position: absolute;
+    top: -22px;
+    left: 0;
+    right: 0;
+    height: 24px;
+    z-index: 6;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+  }
+
+  .mobileSheetDragHeader {
+    position: relative;
+    flex-shrink: 0;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+  }
+
+  .mobileBottomSheetDragging .mobileSheetOuterCushion,
+  .mobileBottomSheetDragging .mobileSheetDragHeader {
+    cursor: grabbing;
+  }
+
   .mobileSheetHandleRow {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0.65rem 1rem 0.42rem;
+    padding: 0.85rem 1rem 0.52rem;
     flex-shrink: 0;
-    touch-action: none;
-    user-select: none;
-    cursor: ns-resize;
   }
 
   .mobileGrabberPill {
-    width: 44px;
+    width: 48px;
     height: 4.5px;
     border-radius: 999px;
     background: var(--border-strong);
@@ -1193,7 +1224,7 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 0.35rem;
-    padding: 0.2rem 0.75rem 0.5rem;
+    padding: 0.15rem 0.75rem 0.55rem;
     border-bottom: 1px solid var(--divider);
     flex-shrink: 0;
   }
@@ -1209,6 +1240,7 @@
     font-weight: 600;
     color: var(--text-secondary);
     background: var(--bg-darker);
+    touch-action: none;
   }
 
   .mobileIconTabBtnActive {
