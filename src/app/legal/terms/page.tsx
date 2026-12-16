@@ -29,7 +29,7 @@ export default function TermsPage() {
           <h2>{tr('2. Pembayaran Sekali Bayar & Aktivasi', '2. One-Time Payment & Activation')}</h2>
           <p>
             {tr(
-              'Setiap template kado digital dikenakan biaya satu kali yang seragam sesuai harga yang tertera pada katalog (Rp 35.000 per template) tanpa biaya langganan bulanan. Setelah pembayaran terverifikasi, status situs berubah menjadi aktif dan tautan publik beserta QR Code dapat segera dibagikan.',
+              'Setiap template kado digital dikenakan biaya satu kali yang seragam sesuai harga yang tertera pada katalog (Rp 38.000 per template) tanpa biaya langganan bulanan. Setelah pembayaran terverifikasi, status situs berubah menjadi aktif dan tautan publik beserta QR Code dapat segera dibagikan.',
               'Each digital gift template is billed as a one-time payment at the price listed in the catalog with no recurring subscription fees. Once payment is verified, the site becomes active and ready to share.'
             )}
           </p>

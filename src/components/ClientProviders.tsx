@@ -122,7 +122,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           }}
         >
           <span>© 2026 Akuila Indonesia. {tr('Hak cipta dilindungi.', 'All rights reserved.')}</span>
-          <span>{tr('Rp 35.000 per template — sekali bayar, aktif tanpa biaya bulanan.', 'Rp 35,000 per template — one-time payment, zero monthly fees.')}</span>
+          <span>{tr('Rp 38.000 per template — sekali bayar, aktif tanpa biaya bulanan.', 'Rp 38,000 per template — one-time payment, zero monthly fees.')}</span>
         </div>
       </footer>
     </>

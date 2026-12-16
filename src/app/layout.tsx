@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     template: '%s | Akuila',
   },
   description:
-    'Buat halaman hadiah digital personal dengan foto kenangan, musik latar, tautan kustom, dan kartu QR siap cetak. Satu harga transparan Rp 35.000 per template.',
+    'Buat halaman hadiah digital personal dengan foto kenangan, musik latar, tautan kustom, dan kartu QR siap cetak. Satu harga transparan Rp 38.000 per template.',
   keywords: [
     'hadiah digital',
     'kado digital interaktif',

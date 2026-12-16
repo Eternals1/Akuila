@@ -130,6 +130,7 @@ export default function PricingShowcase({
   const sakura = templates.find((t) => t.id === 'sakura-gift') ?? templates[0];
   const starlight =
     templates.find((t) => t.id === 'starlight-celebration') ?? templates[templates.length - 1];
+  const velvet = templates.find((t) => t.id === 'velvet-letter') ?? sakura;
 
   const risingPlates: RisingPlate[] = useMemo(
     () => [
@@ -156,11 +157,11 @@ export default function PricingShowcase({
         revealOrder: 2,
       },
       {
-        key: 'pile-sakura-rose',
-        template: sakura,
+        key: 'pile-velvet-letter',
+        template: velvet,
         schemeIndex: 0,
         recipientSample: 'Nadia',
-        label: { id: 'Sakura Rose', en: 'Sakura Rose' },
+        label: { id: 'Velvet Letter', en: 'Velvet Letter' },
         rotDeg: -7.5,
         restY: 6,
         zIndex: 3,
@@ -189,7 +190,7 @@ export default function PricingShowcase({
         revealOrder: 4,
       },
     ],
-    [sakura, starlight]
+    [sakura, starlight, velvet]
   );
 
   useEffect(() => {
@@ -238,7 +239,7 @@ export default function PricingShowcase({
         wrap.style.opacity = exit.alpha.toFixed(3);
         wrap.style.transform = `translate3d(0, ${exit.driftY.toFixed(1)}px, 0) scale(${exit.scale.toFixed(4)})`;
 
-        // 1. Centerpiece beats: 35K -> 1 Harga untuk Semua -> Make Your Surprise
+        // 1. Centerpiece beats: 38K -> 1 Harga untuk Semua -> Make Your Surprise
         setReveal(priceRef.current, clamp01((0.90 * vh - rectTop) / (0.28 * vh)), 26);
         setReveal(subtitleRef.current, clamp01((0.82 * vh - rectTop) / (0.26 * vh)), 20);
         setReveal(ctaRef.current, clamp01((0.74 * vh - rectTop) / (0.24 * vh)), 16);
@@ -296,11 +297,11 @@ export default function PricingShowcase({
       ref={sectionRef}
       id="pricing"
       className={styles.section}
-      aria-label={tr('Satu harga 35 ribu untuk semua template', 'Single 35K price for all templates')}
+      aria-label={tr('Satu harga 38 ribu untuk semua template', 'Single 38K price for all templates')}
     >
       <div ref={wrapRef} className={styles.container}>
         <div className={styles.constellation}>
-          {/* Center Column: Big 35K + 1 Harga untuk Semua + Make Your Surprise CTA */}
+          {/* Center Column: Big 38K + 1 Harga untuk Semua + Make Your Surprise CTA */}
           <div className={styles.centerHero}>
             <h2 ref={subtitleRef} className={styles.subtitle}>
               {tr('1 Harga untuk Semua', '1 Price for Everything')}
@@ -309,9 +310,9 @@ export default function PricingShowcase({
             <div
               ref={priceRef}
               className={styles.priceGiant}
-              aria-label={tr('35 ribu rupiah per template', '35 thousand rupiah per template')}
+              aria-label={tr('38 ribu rupiah per template', '38 thousand rupiah per template')}
             >
-              35K
+              38K
             </div>
 
             <div ref={ctaRef} className={styles.ctaWrap}>
@@ -344,7 +345,7 @@ export default function PricingShowcase({
           <div
             className={styles.pileTrack}
             role="list"
-            aria-label={tr('Contoh template dalam paket 35K', 'Templates included in 35K flat price')}
+            aria-label={tr('Contoh template dalam paket 38K', 'Templates included in 38K flat price')}
           >
             {risingPlates.map((item, idx) => (
               <div

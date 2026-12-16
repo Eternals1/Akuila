@@ -9,6 +9,7 @@ import * as storage from '@/lib/storage';
 import type { Site } from '@/types';
 import SakuraGift from './templates/SakuraGift';
 import StarlightCelebration from './templates/StarlightCelebration';
+import VelvetLetter from './templates/VelvetLetter';
 
 function PublicSiteInner({ slug }: { slug: string }) {
   const searchParams = useSearchParams();
@@ -50,6 +51,10 @@ function PublicSiteInner({ slug }: { slug: string }) {
     if (!site) return;
     const fontsInUse = new Set<string>();
     if (site.font) fontsInUse.add(site.font);
+    if (site.templateId === 'velvet-letter') {
+      fontsInUse.add('Cormorant Garamond');
+      fontsInUse.add('Great Vibes');
+    }
     const customFonts = (site.customization?.fieldFonts ?? {}) as Record<string, string>;
     Object.values(customFonts).forEach((f) => {
       if (typeof f === 'string' && f.trim()) fontsInUse.add(f.trim());
@@ -128,6 +133,7 @@ function PublicSiteInner({ slug }: { slug: string }) {
 function renderTemplate(site: Site) {
   if (site.templateId === 'sakura-gift') return <SakuraGift site={site} />;
   if (site.templateId === 'starlight-celebration') return <StarlightCelebration site={site} />;
+  if (site.templateId === 'velvet-letter') return <VelvetLetter site={site} />;
 
   const col = site.colorScheme;
   return (

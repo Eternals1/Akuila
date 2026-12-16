@@ -60,6 +60,7 @@ export default function Home() {
 
   const sakura = templates.find((t) => t.id === 'sakura-gift') ?? templates[0];
   const starlight = templates.find((t) => t.id === 'starlight-celebration') ?? templates[templates.length - 1];
+  const velvet = templates.find((t) => t.id === 'velvet-letter') ?? sakura;
 
   const deckEntries: DeckEntry[] = useMemo(
     () => [
@@ -87,10 +88,10 @@ export default function Home() {
         },
       },
       {
-        key: 'sakura-violet',
-        template: sakura,
-        schemeIndex: 1,
-        editionLabel: { id: 'Sakura Lavender', en: 'Sakura Lavender' },
+        key: 'velvet-letter-main',
+        template: velvet,
+        schemeIndex: 0,
+        editionLabel: { id: 'Velvet Letter', en: 'Velvet Letter' },
         recipientSample: 'Rania',
         rotDeg: -1.6,
         offsetY: -2,
@@ -128,7 +129,7 @@ export default function Home() {
         },
       },
     ],
-    [sakura, starlight]
+    [sakura, starlight, velvet]
   );
 
   useEffect(() => {

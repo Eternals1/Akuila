@@ -121,6 +121,14 @@ export const MEDIA_FIELDS = [
   'photo_6',
   'photo_7',
   'photo_8',
+  'hero_photo',
+  'memory_1',
+  'memory_2',
+  'memory_3',
+  'memory_4',
+  'memory_5',
+  'memory_6',
+  'secret_gift_photo',
 ] as const;
 
 /** Strip base64 from site.customization and save media to sessionStorage. */

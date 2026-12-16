@@ -512,6 +512,93 @@ export default function TemplateQuickPreview({
     );
   }
 
+  if (template.id === 'velvet-letter') {
+    const roseImgs = [
+      '/images/velvet-letter/petal-1.png',
+      '/images/velvet-letter/petal-3.png',
+      '/images/velvet-letter/petal-4.png',
+    ];
+    const shownPetals = compact ? PETAL_SEEDS.slice(0, 6) : PETAL_SEEDS.slice(0, 10);
+    const sampleRecipient = recipientName || 'Nadia';
+
+    return (
+      <div
+        ref={containerRef}
+        className={`${stageClass} ${styles.velvetStageBg}`}
+      >
+        <div className={styles.velvetSunlight} aria-hidden="true" />
+        <div className={styles.petalLayer} aria-hidden="true">
+          {shownPetals.map((seed, idx) => (
+            <div
+              key={seed.id}
+              className={styles.petal}
+              style={
+                {
+                  '--petal-left': `${seed.left}%`,
+                  '--petal-size': `${compact ? Math.round(seed.size * 0.8) : seed.size}px`,
+                  '--petal-dur': `${seed.dur + 2}s`,
+                  '--petal-delay': `${seed.delay}s`,
+                  '--petal-sway': `${seed.sway}px`,
+                  '--petal-opacity': seed.opacity,
+                } as React.CSSProperties
+              }
+            >
+              <img
+                src={roseImgs[idx % roseImgs.length]}
+                alt=""
+                className={styles.petalImg}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className={styles.velvetCardCol}>
+          <p className={styles.velvetKicker}>Velvet Letter</p>
+          <p className={styles.velvetName}>
+            {language === 'id' ? `Untuk ${sampleRecipient}` : `For ${sampleRecipient}`}
+          </p>
+
+          <div className={styles.velvetEnvBox}>
+            <img
+              src="/images/velvet-letter/envelope-back.png"
+              alt=""
+              className={styles.velvetEnvImg}
+            />
+            <img
+              src="/images/velvet-letter/envelope-front.png"
+              alt=""
+              className={styles.velvetEnvImg}
+            />
+            <img
+              src="/images/velvet-letter/envelope-flap.png"
+              alt=""
+              className={styles.velvetEnvFlapImg}
+            />
+            <img
+              src="/images/velvet-letter/ribbon-band.png"
+              alt=""
+              className={styles.velvetRibbonBand}
+            />
+            <img
+              src="/images/velvet-letter/ribbon-bow.png"
+              alt=""
+              className={styles.velvetRibbonBow}
+            />
+            <img
+              src="/images/velvet-letter/wax-seal.png"
+              alt=""
+              className={styles.velvetWaxBadge}
+            />
+          </div>
+
+          <span className={styles.velvetCtaPill}>
+            {language === 'id' ? 'Ketuk Segel Lilin' : 'Tap Wax Seal'}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={containerRef}

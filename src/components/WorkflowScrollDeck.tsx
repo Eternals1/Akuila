@@ -39,8 +39,8 @@ const ACTION_CARDS: ActionCardItem[] = [
     },
     mockupSrc: '/images/workflow/select.png',
     mockupAlt: {
-      id: 'Tombol pilih dan kustomisasi template seharga Rp 35.000',
-      en: 'Select and customize template button priced at Rp 35,000',
+      id: 'Tombol pilih dan kustomisasi template seharga Rp 38.000',
+      en: 'Select and customize template button priced at Rp 38,000',
     },
     tone: 'white',
     openRot: 5.5,

@@ -35,7 +35,7 @@ export const translations: Record<string, LocalizedString> = {
 
   // Catalog
   'catalog.title': { id: 'Katalog Template', en: 'Template Catalog' },
-  'catalog.subtitle': { id: 'Pilih template untuk momen spesial Anda — semua dalam satu harga transparan Rp 35.000', en: 'Pick a template for your special moment — one transparent Rp 35,000 flat price' },
+  'catalog.subtitle': { id: 'Pilih template untuk momen spesial Anda — semua dalam satu harga transparan Rp 38.000', en: 'Pick a template for your special moment — one transparent Rp 38,000 flat price' },
   'catalog.all': { id: 'Semua', en: 'All' },
   'catalog.wedding': { id: 'Pernikahan', en: 'Wedding' },
   'catalog.greeting': { id: 'Kartu Ucapan', en: 'Greeting Card' },
@@ -122,8 +122,8 @@ export const translations: Record<string, LocalizedString> = {
 
   // Pricing (Flat Uniform Price)
   'pricing.title': { id: 'Satu Harga untuk Semua Template', en: 'One Price for Every Template' },
-  'pricing.subtitle': { id: 'Rp 35.000 per template — sekali bayar, seluruh fitur aktif', en: 'Rp 35,000 per template — one-time payment, all features unlocked' },
-  'pricing.flat.price': { id: 'Rp 35.000', en: 'Rp 35,000' },
+  'pricing.subtitle': { id: 'Rp 38.000 per template — sekali bayar, seluruh fitur aktif', en: 'Rp 38,000 per template — one-time payment, all features unlocked' },
+  'pricing.flat.price': { id: 'Rp 38.000', en: 'Rp 38,000' },
 };
 
 export const getTranslation = (key: string, lang: Language): string => {

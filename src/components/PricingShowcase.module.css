@@ -16,7 +16,7 @@
   will-change: opacity, transform;
 }
 
-/* Unified 3-Column × 3-Row Constellation Grid flanking 35K */
+/* Unified 3-Column × 3-Row Constellation Grid flanking 38K */
 .constellation {
   width: 100%;
   display: grid;
@@ -39,7 +39,7 @@
   padding: 0.25rem 1.25rem;
 }
 
-/* Visual order places 35K on top and subtitle directly beneath while keeping h2 first in DOM */
+/* Visual order places 38K on top and subtitle directly beneath while keeping h2 first in DOM */
 .priceGiant {
   order: 1;
   font-family: var(--font-primary);

@@ -1,0 +1,1987 @@
+.root {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  container-type: inline-size;
+  color: #2A1C19;
+  background-color: #EFE6D8;
+  background-image: url('/images/velvet-letter/linen-desk-bg.jpg');
+  background-size: 520px auto;
+  background-repeat: repeat;
+  overflow-x: hidden;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.rootInEditor {
+  min-height: 100%;
+}
+
+/* Warm editorial vignette over linen cloth */
+.linenVignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(
+    ellipse at 50% 35%,
+    rgba(255, 250, 242, 0.34) 0%,
+    rgba(226, 210, 189, 0.24) 56%,
+    rgba(82, 40, 32, 0.24) 100%
+  );
+}
+
+/* Organic Moving Window Sunlight Gobo */
+.sunlightGobo {
+  position: fixed;
+  inset: -12%;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.62;
+  background:
+    linear-gradient(
+      122deg,
+      rgba(74, 42, 30, 0.16) 0%,
+      rgba(255, 246, 226, 0.34) 16%,
+      rgba(74, 42, 30, 0.13) 26%,
+      rgba(255, 247, 230, 0.38) 44%,
+      rgba(74, 42, 30, 0.15) 56%,
+      rgba(255, 245, 224, 0.28) 74%,
+      rgba(74, 42, 30, 0.18) 100%
+    ),
+    radial-gradient(ellipse 260px 140px at 22% 18%, rgba(62, 34, 26, 0.14) 0%, transparent 72%),
+    radial-gradient(ellipse 310px 170px at 78% 28%, rgba(62, 34, 26, 0.12) 0%, transparent 74%),
+    radial-gradient(ellipse 240px 150px at 18% 76%, rgba(62, 34, 26, 0.11) 0%, transparent 72%);
+  filter: blur(18px);
+  animation: vlSunlightSway 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes vlSunlightSway {
+  0% {
+    transform: translate3d(-1.8%, -1.2%, 0) rotate(-0.8deg) scale(1.02);
+  }
+  50% {
+    transform: translate3d(1.4%, 0.8%, 0) rotate(0.6deg) scale(1.04);
+  }
+  100% {
+    transform: translate3d(-0.6%, 1.6%, 0) rotate(-0.3deg) scale(1.02);
+  }
+}
+
+/* Lush Botanical Flowers & Petals Framing Screen Edges on Every Page (#6) */
+.botanicalPerimeter {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 3;
+}
+
+.edgeFlower {
+  position: absolute;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 18px rgba(42, 12, 18, 0.24));
+  animation: vlEdgeBreeze 7.5s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes vlEdgeBreeze {
+  0% {
+    transform: var(--ef-rot, rotate(0deg)) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: var(--ef-rot, rotate(0deg)) translate3d(4px, -6px, 0) scale(1.025);
+  }
+}
+
+.edgeTopLeft {
+  top: -26px;
+  left: -34px;
+  width: clamp(118px, 16vw, 210px);
+  --ef-rot: rotate(132deg);
+}
+
+.edgeMidLeft {
+  top: 40%;
+  left: -46px;
+  width: clamp(100px, 14vw, 178px);
+  --ef-rot: rotate(24deg);
+  animation-delay: -2.2s;
+}
+
+.edgeBottomLeft {
+  bottom: -24px;
+  left: -26px;
+  width: clamp(115px, 16vw, 205px);
+  --ef-rot: rotate(18deg);
+  animation-delay: -4.1s;
+}
+
+.edgeTopRight {
+  top: -28px;
+  right: -30px;
+  width: clamp(112px, 15vw, 196px);
+  --ef-rot: rotate(-145deg);
+  animation-delay: -1.6s;
+}
+
+.edgeMidRight {
+  top: 46%;
+  right: -48px;
+  width: clamp(102px, 14vw, 182px);
+  --ef-rot: rotate(-28deg);
+  animation-delay: -3.4s;
+}
+
+.edgeBottomRight {
+  bottom: -22px;
+  right: -26px;
+  width: clamp(122px, 17vw, 215px);
+  --ef-rot: rotate(-12deg);
+  animation-delay: -5.2s;
+}
+
+.edgeRestingPetal {
+  position: absolute;
+  width: var(--rp-w, 30px);
+  height: auto;
+  object-fit: contain;
+  opacity: 0.84;
+  transform: var(--rp-rot, rotate(0deg));
+  filter: drop-shadow(0 5px 9px rgba(48, 12, 20, 0.22));
+}
+
+.mobileExtraFlower,
+.mobileExtraPetal,
+.mobileOnlyFallingPetal {
+  display: none;
+}
+
+/* Falling Rose Petals Layer */
+.petalField {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 4;
+}
+
+.fallingPetal {
+  position: absolute;
+  top: -64px;
+  left: var(--p-left, 50%);
+  width: var(--p-size, 28px);
+  height: var(--p-size, 28px);
+  opacity: var(--p-op, 0.78);
+  animation: vlPetalFall var(--p-dur, 11s) var(--p-delay, 0s) linear infinite;
+  will-change: transform;
+}
+
+/* On mobile viewports: scale down background flowers & petals cleanly into perimeter while increasing density */
+@container (max-width: 759px) {
+  .edgeFlower {
+    filter: drop-shadow(0 6px 11px rgba(42, 12, 18, 0.2));
+  }
+
+  .edgeTopLeft {
+    top: -18px;
+    left: -22px;
+    width: 72px;
+  }
+
+  .edgeMidLeft {
+    top: 41%;
+    left: -26px;
+    width: 56px;
+    opacity: 0.88;
+  }
+
+  .edgeBottomLeft {
+    bottom: -18px;
+    left: -20px;
+    width: 70px;
+  }
+
+  .edgeTopRight {
+    top: -18px;
+    right: -20px;
+    width: 68px;
+  }
+
+  .edgeMidRight {
+    top: 45%;
+    right: -26px;
+    width: 58px;
+    opacity: 0.88;
+  }
+
+  .edgeBottomRight {
+    bottom: -18px;
+    right: -20px;
+    width: 74px;
+  }
+
+  .edgeRestingPetal {
+    width: calc(var(--rp-w, 30px) * 0.56);
+    opacity: 0.78;
+  }
+
+  .mobileExtraFlower {
+    display: block;
+    position: absolute;
+    width: var(--mf-w, 46px);
+    height: auto;
+    object-fit: contain;
+    opacity: 0.86;
+    transform: var(--mf-rot, rotate(0deg));
+    filter: drop-shadow(0 5px 10px rgba(42, 12, 18, 0.2));
+  }
+
+  .mobileExtraPetal {
+    display: block;
+    position: absolute;
+    width: var(--mp-w, 16px);
+    height: auto;
+    object-fit: contain;
+    opacity: 0.76;
+    transform: var(--mp-rot, rotate(0deg));
+    filter: drop-shadow(0 3px 6px rgba(48, 12, 20, 0.18));
+  }
+
+  .fallingPetal:not(.fallingPetalBurst) {
+    width: calc(var(--p-size, 28px) * 0.58);
+    height: calc(var(--p-size, 28px) * 0.58);
+  }
+
+  .fallingPetalCenter:not(.fallingPetalBurst) {
+    opacity: calc(var(--p-op, 0.7) * 0.52);
+  }
+
+  .mobileOnlyFallingPetal {
+    display: block;
+    width: var(--p-size, 15px) !important;
+    height: var(--p-size, 15px) !important;
+  }
+}
+
+.fallingPetalBurst {
+  z-index: 95;
+  animation: vlPetalBurst var(--p-dur, 4.2s) var(--p-delay, 0s) cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+.petalImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 5px 8px rgba(58, 14, 26, 0.22));
+}
+
+@keyframes vlPetalFall {
+  0% {
+    transform: translate3d(0, -40px, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(var(--p-sway, 24px), 34vh, 0) rotate(115deg);
+  }
+  66% {
+    transform: translate3d(calc(var(--p-sway, 24px) * -0.8), 68vh, 0) rotate(235deg);
+  }
+  100% {
+    transform: translate3d(calc(var(--p-sway, 24px) * 0.5), 108vh, 0) rotate(360deg);
+  }
+}
+
+@keyframes vlPetalBurst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -20px, 0) rotate(0deg) scale(0.7);
+  }
+  14% {
+    opacity: 0.96;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--p-sway, 42px), 96vh, 0) rotate(420deg) scale(1.05);
+  }
+}
+
+/* Pure Dense Speed-Ramped Flower Curtain Transition (Zero Red Backdrop #3) */
+.flowerCurtainOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.curtainFlowerItem {
+  position: absolute;
+  top: -210px;
+  left: var(--cf-left, 50%);
+  width: var(--cf-size, 110px);
+  height: var(--cf-size, 110px);
+  object-fit: contain;
+  filter: drop-shadow(0 12px 20px rgba(34, 8, 14, 0.36));
+  animation: vlCurtainSpeedRamp var(--cf-dur, 1.95s) var(--cf-delay, 0s) cubic-bezier(0.42, 0.02, 0.16, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes vlCurtainSpeedRamp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -140px, 0) rotate(var(--cf-rot0, 0deg)) scale(0.86);
+  }
+  10% {
+    opacity: 1;
+    transform: translate3d(calc(var(--cf-sway, 28px) * 0.25), 6vh, 0) rotate(calc(var(--cf-rot0, 0deg) + 22deg)) scale(0.98);
+  }
+  44% {
+    opacity: 1;
+    transform: translate3d(var(--cf-sway, 28px), 62vh, 0) rotate(calc((var(--cf-rot0, 0deg) + var(--cf-rot1, 180deg)) * 0.52)) scale(1.14);
+  }
+  74% {
+    opacity: 1;
+    transform: translate3d(calc(var(--cf-sway, 28px) * -0.45), 98vh, 0) rotate(calc(var(--cf-rot1, 180deg) * 0.86)) scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--cf-sway, 28px) * -0.8), 138vh, 0) rotate(var(--cf-rot1, 180deg)) scale(0.98);
+  }
+}
+
+/* Floating Persistent Mini Vinyl Turntable (Top Right) */
+.turntableDock {
+  position: fixed;
+  top: 0.85rem;
+  right: 0.85rem;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.32rem 0.72rem 0.32rem 0.38rem;
+  border-radius: 999px;
+  background: #FBF6EE;
+  border: 1px solid rgba(127, 29, 58, 0.24);
+  box-shadow: 0 8px 22px rgba(36, 20, 18, 0.14);
+}
+
+.turntableBtn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.vinylDisc {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  display: block;
+  animation: vlVinylSpin 5.5s linear infinite;
+  animation-play-state: paused;
+}
+
+.vinylDiscPlaying {
+  animation-play-state: running;
+}
+
+@keyframes vlVinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vinylArm {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  width: 12px;
+  height: 36px;
+  object-fit: contain;
+  transform-origin: 50% 14%;
+  transform: rotate(-12deg);
+  transition: transform 420ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  pointer-events: none;
+}
+
+.vinylArmPlaying {
+  transform: rotate(15deg);
+}
+
+.songMetaCol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 124px;
+  min-width: 0;
+}
+
+.songTinyTag {
+  font-size: 0.68rem;
+  font-style: italic;
+  font-weight: 600;
+  color: #7F1D3A;
+  line-height: 1.1;
+}
+
+.songTitleText {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #2A1C19;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+/* Custom Asset Plaque Buttons (#4 & #5) */
+.primaryPlaqueBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 1.55rem;
+  min-width: 256px;
+  min-height: 54px;
+  padding: 0.78rem 2.75rem;
+  background: transparent url('/images/velvet-letter/btn-primary.png') center / 100% 100% no-repeat;
+  color: #FAF2E4;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.06rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 2px rgba(24, 4, 8, 0.65);
+  filter: drop-shadow(0 8px 16px rgba(34, 12, 16, 0.24));
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.primaryPlaqueBtn:hover {
+  filter: brightness(1.06) drop-shadow(0 10px 20px rgba(34, 12, 16, 0.28));
+}
+
+.secondaryPlaqueBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 138px;
+  min-height: 42px;
+  padding: 0.52rem 1.45rem;
+  background: transparent url('/images/velvet-letter/btn-secondary.png') center / 100% 100% no-repeat;
+  color: #4A1924;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  filter: drop-shadow(0 4px 10px rgba(42, 24, 16, 0.16));
+  transition: filter 160ms ease, opacity 160ms ease;
+}
+
+.secondaryPlaqueBtn:hover {
+  filter: brightness(1.03) drop-shadow(0 6px 12px rgba(42, 24, 16, 0.22));
+}
+
+.secondaryPlaqueBtnWide {
+  margin-top: 0.85rem;
+  min-width: 248px;
+  padding: 0.58rem 1.85rem;
+}
+
+/* Main Stage Wrapper (Mobile baseline untouched; expands generously on Desktop #2) */
+.stageWrap {
+  position: relative;
+  z-index: 10;
+  min-height: 100vh;
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 4.3rem 1.15rem 6.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.stageWrapInEditor {
+  min-height: 680px;
+}
+
+.pageScene {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: vlSceneEnter 560ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes vlSceneEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.kickerLabel {
+  font-size: 0.95rem;
+  font-style: italic;
+  font-weight: 600;
+  color: #7F1D3A;
+  margin: 0 0 0.35rem;
+  text-align: center;
+}
+
+.recipientHeroName {
+  font-size: clamp(2rem, 6vw, 3.15rem);
+  font-weight: 600;
+  line-height: 1.12;
+  color: #2A1C19;
+  margin: 0 0 1.35rem;
+  text-align: center;
+}
+
+/* PAGE 1: 3D Velvet Envelope & Wax Seal Ritual */
+.envelopeStage {
+  position: relative;
+  width: min(410px, 92vw);
+  aspect-ratio: 616 / 405;
+  margin: 1rem auto 1.35rem;
+  perspective: 1200px;
+  user-select: none;
+}
+
+.envelopeShadow {
+  position: absolute;
+  inset: 6% 4% -5% 4%;
+  border-radius: 1rem;
+  background: rgba(54, 12, 24, 0.28);
+  filter: blur(18px);
+  z-index: 0;
+  transition: transform 700ms ease, opacity 700ms ease;
+}
+
+.envelopeStageOpening .envelopeShadow {
+  transform: scale(1.06) translateY(10px);
+}
+
+.envBackImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  z-index: 1;
+  border-radius: 0.45rem;
+}
+
+/* Inner Note Paper Card tucked inside the envelope pocket */
+.innerLetterPeek {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  top: 8%;
+  height: 82%;
+  z-index: 2;
+  background: transparent url('/images/velvet-letter/note-paper.png') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 6px 16px rgba(34, 12, 18, 0.22));
+  padding: 0.95rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transform: translate3d(0, 6%, 0);
+  transition: transform 880ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.innerLetterPeekRising {
+  transform: translate3d(0, -52%, 0) scale(1.03);
+}
+
+.stampCluster {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  position: relative;
+  height: 52px;
+}
+
+.postageImg {
+  width: 66px;
+  height: auto;
+  object-fit: contain;
+  transform: rotate(3deg);
+  filter: drop-shadow(0 2px 4px rgba(42, 28, 25, 0.14));
+}
+
+.postmarkImg {
+  position: absolute;
+  right: 22px;
+  top: 8px;
+  width: 84px;
+  height: auto;
+  object-fit: contain;
+  opacity: 0.78;
+  transform: rotate(-7deg);
+  pointer-events: none;
+}
+
+.peekTextBlock {
+  text-align: center;
+  padding-bottom: 0.35rem;
+}
+
+.peekTagline {
+  font-size: 0.96rem;
+  font-style: italic;
+  color: #4A332E;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.envFrontImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  z-index: 3;
+  pointer-events: none;
+  filter: drop-shadow(0 -2px 6px rgba(24, 4, 10, 0.22));
+}
+
+.envFlapWrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 66.2%;
+  z-index: 4;
+  transform-origin: top center;
+  transform-style: preserve-3d;
+  transform: rotateX(0deg);
+  transition:
+    transform 800ms cubic-bezier(0.34, 0.04, 0.18, 1),
+    z-index 0ms 360ms;
+  pointer-events: none;
+}
+
+.envFlapWrapOpen {
+  transform: rotateX(176deg);
+  z-index: 1;
+}
+
+.envFlapImg {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  filter: drop-shadow(0 7px 10px rgba(20, 4, 10, 0.34));
+}
+
+.ribbonBandImg {
+  position: absolute;
+  left: -2.5%;
+  width: 105%;
+  top: 52%;
+  height: 24px;
+  object-fit: fill;
+  z-index: 5;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 7px rgba(20, 4, 10, 0.34));
+  transition: transform 520ms cubic-bezier(0.4, 0, 0.2, 1), opacity 420ms ease;
+}
+
+.ribbonUntied {
+  opacity: 0;
+  transform: scaleX(1.16) translateY(10px);
+}
+
+.ribbonBowImg {
+  position: absolute;
+  left: 14%;
+  top: 38%;
+  width: 28%;
+  height: auto;
+  object-fit: contain;
+  z-index: 6;
+  pointer-events: none;
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 8px 14px rgba(20, 4, 10, 0.38));
+  transition: transform 540ms cubic-bezier(0.4, 0, 0.2, 1), opacity 420ms ease;
+}
+
+.ribbonBowUntied {
+  opacity: 0;
+  transform: translate3d(-24px, -16px, 0) rotate(-22deg) scale(1.08);
+}
+
+.waxSealBtn {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  transform: translate(-50%, -50%);
+  width: 86px;
+  height: 86px;
+  z-index: 8;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: vlSealPulse 2.6s ease-in-out infinite;
+  transition: transform 440ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 360ms ease;
+}
+
+.waxSealCracking {
+  animation: none;
+  transform: translate(-50%, -50%) scale(1.12) rotate(4deg);
+}
+
+.waxSealGone {
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -32%) scale(0.76);
+}
+
+@keyframes vlSealPulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.055);
+  }
+}
+
+.waxSealImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 7px 14px rgba(20, 4, 10, 0.46));
+}
+
+.waxInitials {
+  position: relative;
+  z-index: 2;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #F4DFB6;
+  text-shadow: 0 1px 2px rgba(42, 6, 14, 0.85);
+}
+
+.unsealHint {
+  font-size: 1rem;
+  font-style: italic;
+  font-weight: 600;
+  color: #7F1D3A;
+  margin: 0.45rem 0 0.35rem;
+  text-align: center;
+}
+
+.fromSubtleLine {
+  font-size: 1.04rem;
+  font-style: italic;
+  color: #5C4742;
+  margin: 0.3rem 0 0;
+  text-align: center;
+}
+
+/* Shared Cotton Stationery Card Surface */
+.parchmentSheet {
+  position: relative;
+  width: 100%;
+  border-radius: 0.95rem;
+  background-color: #FAF5EE;
+  background-image: url('/images/velvet-letter/paper-texture.jpg');
+  background-size: 620px auto;
+  border: 1px solid rgba(184, 148, 98, 0.44);
+  box-shadow:
+    0 18px 44px rgba(48, 22, 24, 0.14),
+    0 3px 10px rgba(48, 22, 24, 0.07),
+    inset 0 0 0 1px rgba(255, 252, 246, 0.72);
+  padding: 2rem 1.5rem 2.15rem;
+}
+
+/* PAGE 2: Baroque Gold Frame (Full Unclipped Arch Mask #1) & Live Counter */
+.counterSpread {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.counterInfoCol {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.portraitMount {
+  position: relative;
+  width: min(268px, 76vw);
+  aspect-ratio: 450 / 768;
+  margin: 0 auto 1.15rem;
+  flex-shrink: 0;
+}
+
+.archPhotoSlot {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: #EADFD0;
+  -webkit-mask-image: url('/images/velvet-letter/arch-mask.png');
+  mask-image: url('/images/velvet-letter/arch-mask.png');
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.photoFill {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photoEmptySlot {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: radial-gradient(circle at 50% 45%, #F7EFE4 0%, #E6D6C3 100%);
+  color: #7F5A4B;
+  padding: 1.5rem 0.75rem 0.75rem;
+  text-align: center;
+}
+
+.photoEmptyLabel {
+  font-size: 0.86rem;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.archFrameImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 20px rgba(46, 24, 16, 0.22));
+}
+
+.driedRoseAccent {
+  position: absolute;
+  right: -20px;
+  bottom: -12px;
+  width: 96px;
+  height: auto;
+  z-index: 3;
+  pointer-events: none;
+  transform: rotate(-12deg);
+  filter: drop-shadow(0 8px 14px rgba(42, 12, 18, 0.3));
+}
+
+.brassCorner {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  pointer-events: none;
+  opacity: 0.86;
+  z-index: 4;
+}
+
+.brassCornerTL { top: 0.55rem; left: 0.55rem; transform: rotate(0deg); }
+.brassCornerTR { top: 0.55rem; right: 0.55rem; transform: rotate(90deg); }
+.brassCornerBR { bottom: 0.55rem; right: 0.55rem; transform: rotate(180deg); }
+.brassCornerBL { bottom: 0.55rem; left: 0.55rem; transform: rotate(270deg); }
+
+.dividerFlourish {
+  display: block;
+  width: min(220px, 68%);
+  height: auto;
+  margin: 0.35rem auto 0.85rem;
+  opacity: 0.92;
+}
+
+.counterHeading {
+  font-size: clamp(1.58rem, 4.5vw, 2.3rem);
+  font-weight: 700;
+  color: #2A1C19;
+  text-align: center;
+  margin: 0 0 0.35rem;
+}
+
+.counterSub {
+  font-size: 1.04rem;
+  font-style: italic;
+  color: #6B534D;
+  text-align: center;
+  margin: 0 auto 1.2rem;
+  max-width: 460px;
+  line-height: 1.5;
+}
+
+.counterGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+  width: 100%;
+  max-width: 450px;
+  margin: 0 auto 0.95rem;
+}
+
+.counterCell {
+  background: rgba(255, 252, 247, 0.86);
+  border: 1px solid rgba(184, 146, 92, 0.52);
+  border-radius: 0.65rem;
+  padding: 0.7rem 0.35rem;
+  text-align: center;
+}
+
+.counterNum {
+  display: block;
+  font-size: clamp(1.42rem, 4.2vw, 2rem);
+  font-weight: 700;
+  color: #7F1D3A;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.counterUnit {
+  display: block;
+  font-size: 0.8rem;
+  font-style: italic;
+  font-weight: 600;
+  color: #6E5852;
+  margin-top: 0.22rem;
+}
+
+.sinceDatePill {
+  display: inline-block;
+  margin: 0 auto;
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(127, 29, 58, 0.08);
+  border: 1px solid rgba(127, 29, 58, 0.22);
+  color: #7F1D3A;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* PAGE 3: 3D Tri-Fold Unfolding Love Letter */
+.letterSheet {
+  position: relative;
+  width: 100%;
+  border-radius: 0.95rem;
+  background-color: #FAF5EE;
+  background-image: url('/images/velvet-letter/paper-texture.jpg');
+  background-size: 620px auto;
+  border: 1px solid rgba(184, 148, 98, 0.45);
+  box-shadow: 0 20px 48px rgba(48, 22, 24, 0.16);
+  padding: 2.35rem 1.65rem 2.4rem;
+  overflow: hidden;
+  perspective: 1000px;
+}
+
+.floralTL {
+  position: absolute;
+  top: -16px;
+  left: -18px;
+  width: 122px;
+  height: auto;
+  pointer-events: none;
+  opacity: 0.92;
+  transform: rotate(14deg);
+  filter: drop-shadow(0 6px 10px rgba(42, 12, 18, 0.2));
+}
+
+.floralBR {
+  position: absolute;
+  bottom: -14px;
+  right: -14px;
+  width: 128px;
+  height: auto;
+  pointer-events: none;
+  opacity: 0.92;
+  filter: drop-shadow(0 6px 10px rgba(42, 12, 18, 0.22));
+}
+
+.letterHeaderRow {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+  padding-left: 2.5rem;
+}
+
+.letterGreeting {
+  font-size: clamp(1.38rem, 4vw, 1.9rem);
+  font-weight: 700;
+  color: #7F1D3A;
+  margin: 0.65rem 0 0;
+}
+
+.foldSegment {
+  position: relative;
+  z-index: 2;
+  padding: 0.8rem 0;
+  border-bottom: 1px dashed rgba(176, 145, 108, 0.34);
+  transform-origin: top center;
+  animation: vlPaperUnfold 680ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.foldSegment:nth-of-type(2) {
+  animation-delay: 130ms;
+}
+
+.foldSegment:nth-of-type(3) {
+  animation-delay: 260ms;
+  border-bottom: none;
+}
+
+@keyframes vlPaperUnfold {
+  from {
+    opacity: 0;
+    transform: rotateX(-24deg) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: rotateX(0deg) translateY(0);
+  }
+}
+
+.letterParagraph {
+  font-size: 1.08rem;
+  line-height: 1.74;
+  color: #2E1F1C;
+  margin: 0;
+  white-space: pre-line;
+}
+
+.signatureRow {
+  position: relative;
+  z-index: 2;
+  margin-top: 1.45rem;
+  padding-right: 3.4rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.quillDeskCluster {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+  pointer-events: none;
+}
+
+.inkBottleImg {
+  width: 38px;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 7px rgba(34, 18, 16, 0.24));
+}
+
+.inkQuillImg {
+  width: 68px;
+  height: auto;
+  object-fit: contain;
+  transform: rotate(16deg) translateY(4px);
+  filter: drop-shadow(0 6px 10px rgba(34, 18, 16, 0.22));
+}
+
+.signatureBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.letterClosing {
+  font-size: 0.96rem;
+  font-style: italic;
+  color: #6E5852;
+  margin: 0 0 0.2rem;
+}
+
+.signatureNameRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.signatureName {
+  font-family: 'Great Vibes', 'Cormorant Garamond', cursive;
+  font-size: 2rem;
+  color: #7F1D3A;
+  line-height: 1.1;
+}
+
+.miniGoldSeal {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(48, 28, 10, 0.28));
+}
+
+/* PAGE 4: 35mm Analog Film Roll & Light-Table Print */
+.filmRollWrap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  overflow-x: auto;
+  padding: 0.5rem 0.25rem 0.95rem;
+  scrollbar-width: none;
+}
+
+.filmRollWrap::-webkit-scrollbar {
+  display: none;
+}
+
+.filmCanisterImg {
+  width: 82px;
+  height: auto;
+  flex-shrink: 0;
+  z-index: 2;
+  margin-right: -8px;
+  filter: drop-shadow(4px 8px 14px rgba(24, 10, 14, 0.34));
+}
+
+.filmStripTrack {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: #171314;
+  padding: 4px 8px 4px 12px;
+  border-radius: 0 0.4rem 0.4rem 0;
+  box-shadow: 0 10px 24px rgba(28, 14, 16, 0.28);
+}
+
+.filmCellBtn {
+  position: relative;
+  width: 118px;
+  aspect-ratio: 560 / 508;
+  flex-shrink: 0;
+  padding: 0;
+  opacity: 0.72;
+  transition: opacity 180ms ease, transform 200ms ease;
+}
+
+.filmCellBtnActive {
+  opacity: 1;
+  transform: scale(1.04);
+  z-index: 3;
+}
+
+.filmInnerPhoto {
+  position: absolute;
+  top: 15.2%;
+  right: 3.1%;
+  bottom: 14.4%;
+  left: 3.1%;
+  overflow: hidden;
+  background: #2C2224;
+}
+
+.filmFrameOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.filmFrameNum {
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: monospace;
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #E5A93B;
+  pointer-events: none;
+}
+
+.lightTableSpread {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 0.85rem;
+}
+
+.velvetPrintCol {
+  position: relative;
+  width: min(334px, 88vw);
+  flex-shrink: 0;
+}
+
+.washiTapeTop {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-3deg);
+  width: 126px;
+  height: auto;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0.94;
+  filter: drop-shadow(0 2px 4px rgba(42, 28, 20, 0.18));
+}
+
+.velvetPrintMount {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 554 / 671;
+}
+
+.velvetPrintPhotoSlot {
+  position: absolute;
+  top: 6.7%;
+  right: 5.9%;
+  bottom: 20.2%;
+  left: 6.3%;
+  z-index: 1;
+  overflow: hidden;
+  background: #EADFD0;
+}
+
+.velvetPrintOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  z-index: 2;
+  pointer-events: none;
+  filter: drop-shadow(0 16px 34px rgba(38, 12, 20, 0.28));
+}
+
+.printStoryCol {
+  width: min(350px, 92vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.printCaptionPlate {
+  width: 100%;
+  margin-top: 0.85rem;
+  padding: 1.05rem 1.2rem;
+  border-radius: 0.75rem;
+  background: #FBF6EE;
+  border: 1px solid rgba(184, 148, 98, 0.44);
+  box-shadow: 0 8px 20px rgba(42, 20, 18, 0.1);
+  text-align: center;
+}
+
+.printDateTag {
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: #7F1D3A;
+  margin: 0 0 0.35rem;
+}
+
+.printNoteText {
+  font-size: 1.04rem;
+  font-style: italic;
+  color: #2E1F1C;
+  margin: 0;
+  line-height: 1.55;
+}
+
+.filmNavRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+/* PAGE 5: 4 Miniature Velvet Envelopes & Flying Crumpled Note Paper (#10) */
+.miniEnvGrid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.05rem;
+  margin-top: 0.65rem;
+}
+
+.miniEnvSlot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.miniEnvBox {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 616 / 405;
+  perspective: 800px;
+  cursor: pointer;
+}
+
+.miniEnvFlap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 66.2%;
+  z-index: 4;
+  transform-origin: top center;
+  transform: rotateX(0deg);
+  transition: transform 520ms cubic-bezier(0.34, 0.04, 0.18, 1), z-index 0ms 240ms;
+  pointer-events: none;
+}
+
+.miniEnvFlapOpen {
+  transform: rotateX(174deg);
+  z-index: 1;
+}
+
+.miniNotePaperPeek {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 12%;
+  height: 76%;
+  z-index: 2;
+  background: transparent url('/images/velvet-letter/note-paper.png') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 6px rgba(24, 8, 12, 0.22));
+  transition: transform 480ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 340ms ease;
+}
+
+.miniNotePaperEjected {
+  transform: translateY(-44%) scale(0.96);
+  opacity: 0.15;
+}
+
+.miniSealDot {
+  position: absolute;
+  left: 50%;
+  top: 57%;
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 36px;
+  z-index: 6;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(24, 6, 12, 0.42));
+  transition: opacity 260ms ease, transform 300ms ease;
+}
+
+.miniSealDotHidden {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.6);
+}
+
+.miniMoodLabel {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #3A2420;
+  text-align: center;
+  line-height: 1.3;
+}
+
+/* Flying Paper Sheet emerging from clicked mini envelope and flying to reading stage */
+.flyingPaperActor {
+  position: fixed;
+  z-index: 115;
+  pointer-events: none;
+  background: transparent url('/images/velvet-letter/note-paper.png') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 20px 36px rgba(32, 12, 16, 0.3));
+  transform-origin: center center;
+  animation: vlPaperEmergeAndFly 860ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+@keyframes vlPaperEmergeAndFly {
+  0% {
+    opacity: 0.92;
+    transform: translate3d(var(--fp-start-x, 0px), var(--fp-start-y, 0px), 0) scale(0.32) rotate(-4deg);
+  }
+  36% {
+    opacity: 1;
+    transform: translate3d(
+        calc(var(--fp-start-x, 0px) * 0.72),
+        calc(var(--fp-start-y, 0px) - 74px),
+        0
+      )
+      scale(0.52)
+      rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+/* Crumpled Note Paper Reading Area */
+.openNotePaperStage {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  min-height: 250px;
+  margin: 1.35rem auto 0;
+  padding: 2.15rem 1.85rem 2.25rem;
+  background: transparent url('/images/velvet-letter/note-paper.png') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 16px 32px rgba(42, 18, 20, 0.18));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transition: opacity 220ms ease;
+}
+
+.openNotePaperStageWaiting {
+  opacity: 0.14;
+}
+
+.openNoteContentFade {
+  width: 100%;
+  animation: vlInkReveal 420ms ease both;
+}
+
+@keyframes vlInkReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.openNoteMoodTitle {
+  font-size: 1.05rem;
+  font-style: italic;
+  font-weight: 700;
+  color: #7F1D3A;
+  margin: 0 0 0.35rem;
+}
+
+.openNoteBody {
+  font-size: 1.1rem;
+  line-height: 1.68;
+  color: #2A1C19;
+  margin: 0;
+  white-space: pre-line;
+}
+
+/* PAGE 6: Tear-Off Vouchers (Fixed Safe Inset & Authentic Letterpress Stub #7 & #8) + Scratch Card */
+.giftDeskSpread {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6rem;
+}
+
+.voucherStack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.voucherRow {
+  position: relative;
+  width: 100%;
+  min-height: 168px;
+  display: flex;
+  align-items: stretch;
+  filter: drop-shadow(0 8px 18px rgba(46, 24, 16, 0.16));
+}
+
+.voucherBodyPart {
+  position: relative;
+  width: 74%;
+  display: flex;
+  flex-direction: column;
+}
+
+.voucherPartImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+/* Safe inner inset strictly inside the ornate engraved borders & left notch of voucher-body.png */
+.voucherBodyContent {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  padding: 1.45rem 1.25rem 1.45rem 2.15rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.voucherKicker {
+  font-size: 0.78rem;
+  font-style: italic;
+  font-weight: 600;
+  color: #7F1D3A;
+  margin-bottom: 0.18rem;
+}
+
+.voucherTitle {
+  font-size: clamp(0.96rem, 2.5vw, 1.15rem);
+  font-weight: 700;
+  color: #2A1C19;
+  margin: 0 0 0.24rem;
+  line-height: 1.24;
+  overflow-wrap: break-word;
+}
+
+.voucherDesc {
+  font-size: clamp(0.8rem, 2vw, 0.88rem);
+  color: #4E372F;
+  margin: 0;
+  line-height: 1.38;
+  overflow-wrap: break-word;
+}
+
+.claimedStampOverlay {
+  position: absolute;
+  right: 7%;
+  top: 50%;
+  width: 132px;
+  height: auto;
+  z-index: 6;
+  pointer-events: none;
+  transform: translateY(-50%) rotate(-11deg);
+  animation: vlStampSlam 380ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes vlStampSlam {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scale(2.05) rotate(-18deg);
+  }
+  70% {
+    opacity: 0.96;
+    transform: translateY(-50%) scale(0.97) rotate(-10deg);
+  }
+  100% {
+    opacity: 0.92;
+    transform: translateY(-50%) scale(1) rotate(-11deg);
+  }
+}
+
+/* Authentic Letterpress Tear-Off Stub (Zero modern boxy pill!) */
+.voucherStubBtn {
+  position: relative;
+  width: 26%;
+  padding: 1.2rem 1.1rem 1.2rem 0.45rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  transform-origin: bottom left;
+  transition: transform 420ms cubic-bezier(0.42, 0.02, 0.16, 1), opacity 440ms ease;
+}
+
+.voucherStubBtn:hover {
+  transform: rotate(2.5deg) translateX(2px);
+}
+
+.voucherStubTorn {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(28px, 42px, 0) rotate(22deg) !important;
+}
+
+.stubSerialNum {
+  position: relative;
+  z-index: 2;
+  font-size: 0.72rem;
+  font-style: italic;
+  font-weight: 600;
+  color: rgba(94, 27, 43, 0.72);
+}
+
+.stubInkTitle {
+  position: relative;
+  z-index: 2;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #6B182E;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.stubTearCue {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.68rem;
+  font-style: italic;
+  color: rgba(84, 52, 40, 0.8);
+}
+
+/* Scratch-Off Foil Card */
+.secretCol {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.secretCardOuter {
+  position: relative;
+  width: 100%;
+  max-width: 450px;
+  aspect-ratio: 760 / 504;
+  margin: 0 auto;
+  filter: drop-shadow(0 16px 34px rgba(46, 20, 22, 0.2));
+}
+
+.secretFrameBg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.secretInnerStage {
+  position: absolute;
+  inset: 9.5% 8.5%;
+  z-index: 2;
+  border-radius: 0.55rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 1.15rem;
+  text-align: center;
+}
+
+.secretPhotoThumb {
+  width: 78px;
+  height: 78px;
+  border-radius: 0.55rem;
+  object-fit: cover;
+  border: 2px solid rgba(184, 146, 92, 0.6);
+  margin-bottom: 0.5rem;
+}
+
+.secretGiftTitle {
+  font-size: clamp(1.2rem, 3.6vw, 1.52rem);
+  font-weight: 700;
+  color: #7F1D3A;
+  margin: 0 0 0.35rem;
+}
+
+.secretGiftNote {
+  font-size: 0.96rem;
+  line-height: 1.48;
+  color: #2E1F1C;
+  margin: 0;
+}
+
+.scratchCanvasWrap {
+  position: absolute;
+  inset: 9.5% 8.5%;
+  z-index: 5;
+  border-radius: 0.55rem;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  transition: opacity 520ms ease;
+}
+
+.scratchCanvasRevealed {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scratchCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.floatingCoin {
+  position: absolute;
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  z-index: 7;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgba(24, 14, 12, 0.36));
+  transform: translate(-50%, -50%);
+}
+
+.floatingCoinIdle {
+  right: 11%;
+  bottom: 12%;
+  transform: none;
+  animation: vlCoinWiggle 2.2s ease-in-out infinite;
+}
+
+@keyframes vlCoinWiggle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-6deg);
+  }
+  50% {
+    transform: translate3d(-10px, -6px, 0) rotate(8deg);
+  }
+}
+
+/* Floating Bottom Chapter Dock */
+.chapterDock {
+  position: fixed;
+  bottom: 0.9rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border-radius: 999px;
+  background: #FBF6EE;
+  border: 1px solid rgba(127, 29, 58, 0.24);
+  box-shadow: 0 10px 28px rgba(32, 18, 16, 0.18);
+  max-width: calc(100% - 1.2rem);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chapterDock::-webkit-scrollbar {
+  display: none;
+}
+
+.chapterPill {
+  padding: 0.34rem 0.68rem;
+  border-radius: 999px;
+  font-family: var(--font-sf, sans-serif);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #5C443E;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.chapterPillActive {
+  background: #7F1D3A;
+  color: #FFFFFF;
+}
+
+/* EXPANDED DESKTOP SCALE (#2: Zero excessive negative space on desktop & Desktop Preview Canvas) */
+@container (min-width: 760px) {
+  .stageWrap {
+    max-width: 1040px;
+    padding: 4.6rem 2.5rem 6.6rem;
+  }
+
+  .envelopeStage {
+    width: min(550px, 66%);
+    margin: 1.25rem auto 1.65rem;
+  }
+
+  .waxSealBtn {
+    width: 102px;
+    height: 102px;
+  }
+
+  .waxInitials {
+    font-size: 1.22rem;
+  }
+
+  .parchmentSheet {
+    max-width: 980px;
+    padding: 2.85rem 3.25rem;
+  }
+
+  .counterSpread {
+    display: grid;
+    grid-template-columns: 316px 1fr;
+    gap: 3rem;
+    align-items: center;
+  }
+
+  .portraitMount {
+    width: 300px;
+    margin: 0 auto;
+  }
+
+  .counterInfoCol {
+    align-items: center;
+  }
+
+  .counterGrid {
+    max-width: 490px;
+    gap: 0.75rem;
+  }
+
+  .counterCell {
+    padding: 0.9rem 0.5rem;
+  }
+
+  .letterSheet {
+    max-width: 870px;
+    padding: 3.1rem 3.7rem 3.15rem;
+  }
+
+  .floralTL {
+    width: 158px;
+  }
+
+  .floralBR {
+    width: 164px;
+  }
+
+  .letterParagraph {
+    font-size: 1.18rem;
+    line-height: 1.8;
+  }
+
+  .filmRollWrap {
+    justify-content: center;
+  }
+
+  .filmCanisterImg {
+    width: 96px;
+  }
+
+  .filmCellBtn {
+    width: 138px;
+  }
+
+  .lightTableSpread {
+    display: grid;
+    grid-template-columns: 365px 1fr;
+    gap: 2.75rem;
+    align-items: center;
+    max-width: 920px;
+    margin-top: 1.25rem;
+  }
+
+  .velvetPrintCol {
+    width: 365px;
+  }
+
+  .printStoryCol {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .printCaptionPlate {
+    margin-top: 0;
+    padding: 1.65rem 1.85rem;
+  }
+
+  .miniEnvGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.3rem;
+    max-width: 980px;
+  }
+
+  .openNotePaperStage {
+    max-width: 720px;
+    min-height: 290px;
+    padding: 2.65rem 3.1rem 2.75rem;
+  }
+
+  .openNoteBody {
+    font-size: 1.18rem;
+  }
+
+  .giftDeskSpread {
+    display: grid;
+    grid-template-columns: 1.08fr 0.95fr;
+    gap: 2.35rem;
+    align-items: center;
+  }
+
+  .secretCardOuter {
+    max-width: 470px;
+  }
+}
+
+/* Mobile compact polish (< 520px untouched phone ergonomics) */
+@media (max-width: 520px) {
+  .stageWrap {
+    padding: 4.1rem 0.9rem 5.8rem;
+  }
+
+  .parchmentSheet,
+  .letterSheet {
+    padding: 1.75rem 1.15rem 1.9rem;
+  }
+
+  .letterHeaderRow {
+    padding-left: 1.8rem;
+  }
+
+  .signatureRow {
+    padding-right: 1.6rem;
+  }
+
+  .miniEnvGrid {
+    gap: 0.78rem;
+  }
+
+  .voucherBodyContent {
+    padding: 1.25rem 0.9rem 1.25rem 1.65rem;
+  }
+
+  .voucherStubBtn {
+    padding: 1rem 0.75rem 1rem 0.3rem;
+  }
+
+  .openNotePaperStage {
+    padding: 1.85rem 1.4rem 1.95rem;
+  }
+
+  .edgeMidLeft,
+  .edgeMidRight {
+    opacity: 0.72;
+  }
+}
